@@ -17,12 +17,7 @@ export function ProtectedRoute({
   const { isAuthenticated, user, hasModuleAccess } = useAuth();
 
   if (!isAuthenticated || !user) {
-    return (
-      <Navigate
-        to={allowedPortal === 'student' ? '/student/login' : '/login'}
-        replace
-      />
-    );
+    return <Navigate to="/login" replace />;
   }
 
   if (allowedPortal === 'admin' && user.role === 'student') {

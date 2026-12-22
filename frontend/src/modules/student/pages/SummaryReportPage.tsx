@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/common/components/Badge';
 import { useAppData } from '@/context/AppDataContext';
 import { ACCURACY_BANDS } from '@/common/constants/app.constants';
+import '../student.css';
 
 export function SummaryReportPage() {
   const { activeResult } = useAppData();
@@ -41,11 +42,11 @@ export function SummaryReportPage() {
         breadcrumbs={[{ label: 'Reports' }, { label: 'Summary Report' }]}
       />
 
-      <div className="grid-stats" style={{ marginBottom: 22 }}>
+      <div className="grid-stats student-animate student-delay-1" style={{ marginBottom: 22 }}>
         {ACCURACY_BANDS.map((band) => {
           const matching = items.filter((i) => i.accuracy >= band.min && i.accuracy <= band.max);
           return (
-            <div key={band.label} className="card" style={{ borderTop: `4px solid ${band.color}` }}>
+            <div key={band.label} className="card card-hover" style={{ borderTop: `4px solid ${band.color}` }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, color: band.color }}>{band.label}</div>
               <div style={{ fontSize: 22, fontWeight: 800, margin: '6px 0' }}>{matching.length}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -56,7 +57,7 @@ export function SummaryReportPage() {
         })}
       </div>
 
-      <div className="card">
+      <div className="card student-animate student-delay-2">
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>
           Detailed {activeResult.isMixedSubject ? 'Subject' : 'Sub-Topic'} Breakdown
         </h3>

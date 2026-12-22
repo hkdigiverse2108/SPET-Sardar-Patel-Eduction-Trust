@@ -5,6 +5,8 @@ export interface AuthUser {
   name: string;
   email: string;
   mobile?: string;
+  dateOfBirth?: string;
+  enrollmentNumber?: string;
   city?: string;
   organization?: string;
   otrNumber?: string;
@@ -17,22 +19,21 @@ export interface AuthUser {
 }
 
 export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface OtrLoginRequest {
-  email: string;
-  otrNumber: string;
+  identifier: string;
+  password?: string;
+  rememberMe?: boolean;
 }
 
 export interface SignUpRequest {
   name: string;
-  mobile: string;
-  city: string;
   email: string;
-  organization: string;
-  categories: string[];
+  mobile: string;
+  dateOfBirth?: string;
+  enrollmentNumber?: string;
+  password?: string;
+  city?: string;
+  organization?: string;
+  categories?: string[];
   referralCode?: string;
 }
 

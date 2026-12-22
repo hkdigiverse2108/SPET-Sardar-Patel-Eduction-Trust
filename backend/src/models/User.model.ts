@@ -4,6 +4,8 @@ export interface IUser extends Document {
   name: string;
   email: string;
   mobile?: string;
+  dateOfBirth?: string;
+  enrollmentNumber?: string;
   city?: string;
   organization: string;
   otrNumber?: string;
@@ -15,6 +17,9 @@ export interface IUser extends Document {
   referralCode?: string;
   referredByCode?: string;
   referredCount: number;
+  emailVerified: boolean;
+  emailVerifyTokenHash?: string;
+  emailVerifyExpires?: Date;
   avatarUrl?: string;
   isActive: boolean;
   isDeleted: boolean;
@@ -27,6 +32,8 @@ const UserSchema = new Schema<IUser>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     mobile: { type: String, trim: true },
+    dateOfBirth: { type: String, trim: true },
+    enrollmentNumber: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
     city: { type: String, trim: true },
     organization: { type: String, default: 'Sardar Patel Education Trust', trim: true },
     otrNumber: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
@@ -38,6 +45,9 @@ const UserSchema = new Schema<IUser>(
     referralCode: { type: String, unique: true, sparse: true },
     referredByCode: { type: String },
     referredCount: { type: Number, default: 0 },
+    emailVerified: { type: Boolean, default: true },
+    emailVerifyTokenHash: { type: String },
+    emailVerifyExpires: { type: Date },
     avatarUrl: { type: String },
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false },

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { CategoryModel } from '../models/Category.model';
 import { SubjectModel } from '../models/Subject.model';
 import { UserModel } from '../models/User.model';
@@ -84,6 +85,21 @@ export async function listStudents(req: Request, res: Response) {
     });
   } catch (error: any) {
     return sendError(res, 500, 'Failed to fetch students.', error.message);
+  }
+}
+
+export async function deleteStudent(req: Request, res: Response) {
+  try {
+    const student = await UserModel.findOneAndUpdate(
+      { _id: req.params.id, role: ROLE_TYPES.STUDENT, isDeleted: false },
+      { isDeleted: true, isActive: false },
+      { new: true }
+    );
+    if (!student) return sendError(res, 404, 'Student not found');
+    await delCacheByPattern('admin:dashboard:*');
+    return sendSuccess(res, 200, 'Student removed', { id: req.params.id });
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to remove student.', error.message);
   }
 }
 
@@ -175,6 +191,40 @@ export async function listSubAdmins(_req: Request, res: Response) {
     return sendSuccess(res, 200, 'Sub-admins fetched', items);
   } catch (error: any) {
     return sendError(res, 500, 'Failed to fetch sub-admins.', error.message);
+  }
+}
+
+export async function createSubAdmin(req: Request, res: Response) {
+  try {
+    const { name, email, password, roleTitle, allowedModules } = req.body;
+    if (!name || !email || !password) {
+      return sendError(res, 400, 'Name, email, and password are required.');
+    }
+    if (String(password).length < 6) {
+      return sendError(res, 400, 'Password must be at least 6 characters.');
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const existing = await UserModel.findOne({ email: normalizedEmail });
+    if (existing) {
+      return sendError(res, 409, 'An account with this email already exists.');
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const created = await UserModel.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      passwordHash,
+      role: ROLE_TYPES.SUB_ADMIN,
+      roleTitle: String(roleTitle || 'Sub-Admin').trim(),
+      organization: 'Sardar Patel Education Trust',
+      allowedModules: Array.isArray(allowedModules) ? allowedModules : ['dashboard'],
+    });
+
+    const safeUser = await UserModel.findById(created._id).select('-passwordHash').lean();
+    return sendSuccess(res, 201, 'Sub-admin created successfully.', safeUser);
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to create sub-admin.', error.message);
   }
 }
 

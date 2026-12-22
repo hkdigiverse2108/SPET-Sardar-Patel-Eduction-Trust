@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 export const ROLE_TYPES = {
   SUPER_ADMIN: 'super_admin',
   SUB_ADMIN: 'sub_admin',
@@ -52,10 +54,8 @@ export const ACCURACY_BANDS = [
   { label: '80-100% (Strong)', min: 80, max: 100 },
 ] as const;
 
-export function generateOtrNumber(categoryCode = 'SPET'): string {
-  const year = new Date().getFullYear().toString().slice(-2);
-  const rand = Math.floor(100000 + Math.random() * 900000);
-  return `OTR-${categoryCode.toUpperCase().slice(0, 4)}-${year}-${rand}`;
+export function generateOtrNumber(_categoryCode = 'SPET'): string {
+  return String(crypto.randomInt(10000000, 100000000));
 }
 
 export function generateHourlySlots(startDate: Date, endDate: Date) {

@@ -41,16 +41,28 @@ export async function seedDatabase(): Promise<void> {
       {
         name: 'Aarav Mehta',
         email: 'aarav.mehta@spet.edu.in',
+        passwordHash: await bcrypt.hash('Student@123', 10),
         mobile: '9876543210',
         city: 'Ahmedabad',
         organization: 'Sardar Patel Education Trust',
         otrNumber: 'OTR-UPSC-26-482910',
+        enrollmentNumber: 'SPET-2026-0001',
         categories: ['UPSC', 'GPSC'],
         role: ROLE_TYPES.STUDENT,
         referralCode: 'SPET-AARAV26',
         referredCount: 4,
       },
     ]);
+  }
+
+  // Ensure existing seeded student has a password for unified login
+  const seededStudent = await UserModel.findOne({ email: 'aarav.mehta@spet.edu.in' });
+  if (seededStudent && !seededStudent.passwordHash) {
+    seededStudent.passwordHash = await bcrypt.hash('Student@123', 10);
+    if (!seededStudent.enrollmentNumber) {
+      seededStudent.enrollmentNumber = 'SPET-2026-0001';
+    }
+    await seededStudent.save();
   }
 
   if ((await CategoryModel.countDocuments()) === 0) {
@@ -179,22 +191,140 @@ export async function seedDatabase(): Promise<void> {
   }
 
   if ((await CourseModel.countDocuments()) === 0) {
-    await CourseModel.create({
-      title: 'UPSC & GPSC Indian Polity Foundation',
-      categoryCode: 'UPSC',
-      instructor: 'Prof. Rajeshwari Patel',
-      description: 'Conceptual lectures covering Preamble, Fundamental Rights, and Parliament.',
-      thumbnailColor: '#4f46e5',
-      lectures: [
+    await CourseModel.create([
+      {
+        title: 'UPSC & GPSC Indian Polity Foundation',
+        categoryCode: 'UPSC',
+        instructor: 'Prof. Rajeshwari Patel',
+        description: 'Conceptual lectures covering Preamble, Fundamental Rights, and Parliament.',
+        thumbnailColor: '#ea580c',
+        lectures: [
+          {
+            title: '1. Preamble & Basic Structure Doctrine',
+            durationMinutes: 38,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+            description: 'Berubari Union, Kesavananda Bharati, and 42nd Amendment.',
+            order: 1,
+            completedByUserIds: [],
+          },
+          {
+            title: '2. Fundamental Rights (Articles 12–35)',
+            durationMinutes: 46,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+            description: 'Writ jurisdiction, Right to Equality, and Golden Triangle of Articles 14, 19, and 21.',
+            order: 2,
+            completedByUserIds: [],
+          },
+          {
+            title: '3. Parliamentary Procedures & Money Bills',
+            durationMinutes: 42,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+            description: 'Article 110 Money Bills vs Financial Bills, Joint Sitting, and Cut Motions.',
+            order: 3,
+            completedByUserIds: [],
+          },
+          {
+            title: '4. Union Executive & Governor Powers',
+            durationMinutes: 35,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4',
+            description: 'Ordinance-making power, discretionary powers, and Centre-State relations.',
+            order: 4,
+            completedByUserIds: [],
+          },
+        ],
+      },
+      {
+        title: 'GPSC Gujarat Heritage, Art & Culture',
+        categoryCode: 'GPSC',
+        instructor: 'Dr. Bhaveshbhai Desai',
+        description: 'Targeted GPSC Class 1-2 & DySO module covering Solanki architecture, stepwells, and folk traditions.',
+        thumbnailColor: '#111315',
+        lectures: [
+          {
+            title: '1. Rani ki Vav & Solanki Temple Architecture',
+            durationMinutes: 34,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
+            description: 'Modhera Sun Temple, Maru-Gurjara style, and UNESCO heritage stepwells.',
+            order: 1,
+            completedByUserIds: [],
+          },
+          {
+            title: '2. Folk Dances, Fairs & Tribal Heritage of Gujarat',
+            durationMinutes: 40,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
+            description: 'Bhavai, Garba, Dangi Nritya, Tarnetar, and Bhavnath fairs.',
+            order: 2,
+            completedByUserIds: [],
+          },
+        ],
+      },
+    ]);
+  } else {
+    // Ensure existing Polity course has full playlist and GPSC course exists
+    const polityCourse = await CourseModel.findOne({ title: 'UPSC & GPSC Indian Polity Foundation' });
+    if (polityCourse && polityCourse.lectures.length < 4) {
+      const existingTitles = new Set(polityCourse.lectures.map((l) => l.title));
+      const extraLectures = [
         {
-          title: '1. Preamble & Basic Structure Doctrine',
-          durationMinutes: 38,
-          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-          description: 'Berubari Union, Kesavananda Bharati, and 42nd Amendment.',
-          order: 1,
+          title: '2. Fundamental Rights (Articles 12–35)',
+          durationMinutes: 46,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+          description: 'Writ jurisdiction, Right to Equality, and Golden Triangle of Articles 14, 19, and 21.',
+          order: 2,
           completedByUserIds: [],
         },
-      ],
-    });
+        {
+          title: '3. Parliamentary Procedures & Money Bills',
+          durationMinutes: 42,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+          description: 'Article 110 Money Bills vs Financial Bills, Joint Sitting, and Cut Motions.',
+          order: 3,
+          completedByUserIds: [],
+        },
+        {
+          title: '4. Union Executive & Governor Powers',
+          durationMinutes: 35,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4',
+          description: 'Ordinance-making power, discretionary powers, and Centre-State relations.',
+          order: 4,
+          completedByUserIds: [],
+        },
+      ];
+      for (const lec of extraLectures) {
+        if (!existingTitles.has(lec.title)) {
+          polityCourse.lectures.push(lec);
+        }
+      }
+      await polityCourse.save();
+    }
+
+    const gpscCourseExists = await CourseModel.findOne({ title: 'GPSC Gujarat Heritage, Art & Culture' });
+    if (!gpscCourseExists) {
+      await CourseModel.create({
+        title: 'GPSC Gujarat Heritage, Art & Culture',
+        categoryCode: 'GPSC',
+        instructor: 'Dr. Bhaveshbhai Desai',
+        description: 'Targeted GPSC Class 1-2 & DySO module covering Solanki architecture, stepwells, and folk traditions.',
+        thumbnailColor: '#111315',
+        lectures: [
+          {
+            title: '1. Rani ki Vav & Solanki Temple Architecture',
+            durationMinutes: 34,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
+            description: 'Modhera Sun Temple, Maru-Gurjara style, and UNESCO heritage stepwells.',
+            order: 1,
+            completedByUserIds: [],
+          },
+          {
+            title: '2. Folk Dances, Fairs & Tribal Heritage of Gujarat',
+            durationMinutes: 40,
+            videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
+            description: 'Bhavai, Garba, Dangi Nritya, Tarnetar, and Bhavnath fairs.',
+            order: 2,
+            completedByUserIds: [],
+          },
+        ],
+      });
+    }
   }
 }

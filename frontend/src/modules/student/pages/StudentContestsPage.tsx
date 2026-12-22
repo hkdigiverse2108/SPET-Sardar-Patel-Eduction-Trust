@@ -6,31 +6,45 @@ import { Button } from '@/common/components/Button';
 import { Badge } from '@/common/components/Badge';
 import { Modal } from '@/common/components/Modal';
 import { Select } from '@/common/components/Select';
+import { SearchInput } from '@/common/components/SearchInput';
 import { Input } from '@/common/components/Input';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import type { ContestItem, ContestType } from '@/common/types/domain.types';
 import { formatCurrencyINR } from '@/common/utils/common.utils';
+import '../student.css';
 
 export function StudentContestsPage() {
-  const { contests, joinContest, addContest, subjects } = useAppData();
+  const { contests, joinContest, addContest, subjects, examResults, setActiveResultId } = useAppData();
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'all' | 'mega' | 'head_to_head' | 'quad' | 'group' | 'on_the_spot' | 'my'>('all');
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('ALL');
+  const [entryFilter, setEntryFilter] = useState('ALL');
   const [slotModalContest, setSlotModalContest] = useState<ContestItem | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
 
   const [customModalType, setCustomModalType] = useState<ContestType | null>(null);
   const [customSubject, setCustomSubject] = useState('Full Mixed Subject');
-  const [customCount, setCustomCount] = useState(50);
+  const [customCount, setCustomCount] = useState('50');
 
   const filteredContests = contests.filter((c) => {
-    if (tab === 'all') return true;
-    if (tab === 'my') return c.isJoined;
-    return c.type === tab;
+    const matchTab =
+      tab === 'all' ? true : tab === 'my' ? c.isJoined : c.type === tab;
+    const q = search.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      c.title.toLowerCase().includes(q) ||
+      c.subjects.some((s) => s.toLowerCase().includes(q));
+    const matchCat = catFilter === 'ALL' || c.categoryCode === catFilter;
+    const matchEntry =
+      entryFilter === 'ALL' ||
+      (entryFilter === 'FREE' ? c.entryFee === 0 : c.entryFee > 0);
+    return matchTab && matchSearch && matchCat && matchEntry;
   });
 
   const handleBookSlot = () => {
@@ -78,73 +92,115 @@ export function StudentContestsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Contest Hub — All Contests"
-        subtitle="Free UPSC & GPSC practice contests: Mega Championships, 1v1, Quad, Group & On-The-Spot"
-        breadcrumbs={[{ label: 'Student' }, { label: 'Contests' }]}
-        actions={
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Plus size={14} />}
-              onClick={() => setCustomModalType('head_to_head')}
-            >
-              Start Custom 1v1 / Quad / Practice
-            </Button>
-          </div>
-        }
-      />
+      <div className="student-animate">
+        <PageHeader
+          title="Contest Hub — All Contests"
+          subtitle="Free UPSC & GPSC practice contests: Mega Championships, 1v1, Quad, Group & On-The-Spot"
+          breadcrumbs={[{ label: 'Student' }, { label: 'Contests' }]}
+          actions={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus size={14} />}
+                onClick={() => setCustomModalType('head_to_head')}
+              >
+                Start Custom 1v1 / Quad / Practice
+              </Button>
+            </div>
+          }
+        />
+      </div>
 
-      <div
-        className="card"
-        style={{
-          marginBottom: 18,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 12,
-          background: 'linear-gradient(135deg, var(--primary-soft), transparent)',
-        }}
-      >
+      <div className="student-hero-strip student-animate student-delay-1">
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>
             Refer a Friend & Track Invites ({user?.referredCount ?? 0} referred)
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.82)', marginTop: 3 }}>
             Share your referral code <strong>{user?.referralCode || 'SPET-2026'}</strong> with aspirants.
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          leftIcon={<Share2 size={14} />}
+        <button
+          type="button"
+          className="student-hero-strip-btn"
           onClick={() => {
             navigator.clipboard.writeText(user?.referralCode || 'SPET-2026');
             showToast('Referral code copied!', 'success');
           }}
         >
-          Copy Referral Code
-        </Button>
+          <Share2 size={14} />
+          <span>Copy Referral Code</span>
+        </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+      <div className="student-animate student-delay-2" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             className={tab === t.key ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+            style={{ padding: '8px 16px', minHeight: 36 }}
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      <div className="grid-2">
-        {filteredContests.map((cnt) => (
-          <div key={cnt.id} className="card card-hover" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div
+        className="card student-animate student-delay-2"
+        style={{
+          marginBottom: 18,
+          display: 'flex',
+          gap: 12,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search contests by title or subject..."
+        />
+        <div style={{ minWidth: 160 }}>
+          <Select
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            options={[
+              { label: 'All Categories', value: 'ALL' },
+              { label: 'UPSC', value: 'UPSC' },
+              { label: 'GPSC', value: 'GPSC' },
+            ]}
+          />
+        </div>
+        <div style={{ minWidth: 150 }}>
+          <Select
+            value={entryFilter}
+            onChange={(e) => setEntryFilter(e.target.value)}
+            options={[
+              { label: 'All Entries', value: 'ALL' },
+              { label: 'Free Only', value: 'FREE' },
+              { label: 'Paid Only', value: 'PAID' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="grid-2 student-animate student-delay-3">
+        {filteredContests.map((cnt) => {
+          const accentMap: Record<string, string> = {
+            mega: '#ea580c',
+            head_to_head: '#2563eb',
+            quad: '#7c3aed',
+            group: '#16a34a',
+            on_the_spot: '#d97706',
+          };
+          const accent = accentMap[cnt.type] || '#ea580c';
+          return (
+          <div key={cnt.id} className="card card-hover" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ height: 4, background: accent }} />
+            <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -165,45 +221,105 @@ export function StudentContestsPage() {
 
             <div
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: 10,
-                background: 'var(--bg-surface-alt)',
-                fontSize: 12.5,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 8,
               }}
             >
-              <span>Entry: <strong>{cnt.entryFee === 0 ? 'FREE' : formatCurrencyINR(cnt.entryFee)}</strong></span>
-              <span>Prize Pool: <strong>{formatCurrencyINR(cnt.prizePerStudent * cnt.maxParticipants)}</strong></span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Users size={14} /> {cnt.currentParticipants}/{cnt.maxParticipants}
-              </span>
+              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Entry Fee</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: cnt.entryFee === 0 ? '#16a34a' : 'var(--text-primary)' }}>
+                  {cnt.entryFee === 0 ? 'FREE' : formatCurrencyINR(cnt.entryFee)}
+                </div>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Prize Pool</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#ea580c' }}>
+                  {formatCurrencyINR(cnt.prizePerStudent * cnt.maxParticipants)}
+                </div>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Participants</div>
+                <div style={{ fontSize: 13, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Users size={13} /> {cnt.currentParticipants}/{cnt.maxParticipants}
+                </div>
+              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-              {cnt.type === 'mega' && !cnt.isJoined ? (
-                <Button
-                  size="sm"
-                  leftIcon={<CalendarClock size={14} />}
-                  onClick={() => {
-                    setSlotModalContest(cnt);
-                    setSelectedSlotId(cnt.slots?.[0]?.id ?? '');
-                  }}
-                >
-                  Book 1-Hour Slot
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  leftIcon={<Play size={14} />}
-                  onClick={() => navigate(`/student/exam/${cnt.id}/instructions`)}
-                >
-                  {cnt.isJoined ? 'Start Contest' : 'Join & Start'}
-                </Button>
-              )}
+              {(() => {
+                const attemptedResult = examResults.find((r) => r.contestId === cnt.id);
+                if (attemptedResult) {
+                  return (
+                    <>
+                      <Button size="sm" variant="secondary" disabled>
+                        Already Attempted
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setActiveResultId(attemptedResult.id);
+                          navigate('/student/reports/overview');
+                        }}
+                      >
+                        View Report
+                      </Button>
+                    </>
+                  );
+                }
+
+                const endMs = cnt.endDate
+                  ? new Date(`${cnt.endDate}T23:59:59`).getTime()
+                  : NaN;
+                const isMissed =
+                  cnt.type !== 'on_the_spot' &&
+                  !Number.isNaN(endMs) &&
+                  Date.now() > endMs + 10 * 60 * 1000;
+
+                if (isMissed) {
+                  return (
+                    <Button size="sm" variant="secondary" disabled>
+                      Missed Contest
+                    </Button>
+                  );
+                }
+
+                if (cnt.type === 'mega' && !cnt.isJoined) {
+                  return (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      style={{
+                        borderColor: '#1d4ed8',
+                        color: '#1d4ed8',
+                        background: '#eff6ff',
+                      }}
+                      leftIcon={<CalendarClock size={14} />}
+                      onClick={() => {
+                        setSlotModalContest(cnt);
+                        setSelectedSlotId(cnt.slots?.[0]?.id ?? '');
+                      }}
+                    >
+                      Book 1-Hour Slot
+                    </Button>
+                  );
+                }
+
+                return (
+                  <Button
+                    size="sm"
+                    leftIcon={<Play size={14} />}
+                    onClick={() => navigate(`/student/exam/${cnt.id}/instructions`)}
+                  >
+                    {cnt.isJoined ? 'Start Contest' : 'Join & Start'}
+                  </Button>
+                );
+              })()}
+            </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <Modal
@@ -270,7 +386,7 @@ export function StudentContestsPage() {
             min={5}
             max={100}
             value={customCount}
-            onChange={(e) => setCustomCount(Number(e.target.value))}
+            onChange={(e) => setCustomCount(e.target.value)}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <Button type="button" variant="secondary" onClick={() => setCustomModalType(null)}>Cancel</Button>

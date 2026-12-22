@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/common/components/Badge';
 import { useAppData } from '@/context/AppDataContext';
+import '../student.css';
 
 export function CompetitorAnalysisPage() {
   const { activeResult } = useAppData();
@@ -49,51 +50,59 @@ export function CompetitorAnalysisPage() {
         breadcrumbs={[{ label: 'Reports' }, { label: 'Competitor Analysis' }]}
       />
 
-      <div className="card" style={{ marginBottom: 22 }}>
+      <div className="card student-animate student-delay-1" style={{ marginBottom: 22 }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>
           Overall Performance Comparison
         </h3>
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table" style={{ tableLayout: 'fixed', width: '100%' }}>
             <thead>
               <tr>
-                <th>Metric</th>
-                <th>You</th>
-                <th>Others Average</th>
-                <th>Topper (Rank #1)</th>
+                <th style={{ width: '40%', textAlign: 'left' }}>Metric</th>
+                <th style={{ width: '20%', textAlign: 'center' }}>You</th>
+                <th style={{ width: '20%', textAlign: 'center' }}>Others Average</th>
+                <th style={{ width: '20%', textAlign: 'center' }}>Topper (Rank #1)</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
               <tr>
                 <td><strong>Correct Answers</strong></td>
-                <td><Badge variant="success">{you.correct}</Badge></td>
-                <td>{othersAvg.correct}</td>
-                <td><Badge variant="primary">{topper.correct}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="success">{you.correct}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{othersAvg.correct}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="primary">{topper.correct}</Badge></td>
               </tr>
               <tr>
                 <td><strong>Incorrect Answers</strong></td>
-                <td><Badge variant="danger">{you.incorrect}</Badge></td>
-                <td>{othersAvg.incorrect}</td>
-                <td>{topper.incorrect}</td>
+                <td style={{ textAlign: 'center' }}><Badge variant="danger">{you.incorrect}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{othersAvg.incorrect}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{topper.incorrect}</Badge></td>
               </tr>
               <tr>
                 <td><strong>Skipped Questions</strong></td>
-                <td>{you.skipped}</td>
-                <td>{othersAvg.skipped}</td>
-                <td>{topper.skipped}</td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{you.skipped}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{othersAvg.skipped}</Badge></td>
+                <td style={{ textAlign: 'center' }}><Badge variant="neutral">{topper.skipped}</Badge></td>
               </tr>
               <tr>
                 <td><strong>Total Score</strong></td>
-                <td><strong>{you.score} / {activeResult.maxScore}</strong></td>
-                <td>{othersAvg.score} / {activeResult.maxScore}</td>
-                <td><strong style={{ color: 'var(--success)' }}>{topper.score} / {activeResult.maxScore}</strong></td>
+                <td style={{ textAlign: 'center' }}>
+                  <strong>{you.score} / {activeResult.maxScore}</strong>
+                </td>
+                <td style={{ textAlign: 'center' }}>
+                  {othersAvg.score} / {activeResult.maxScore}
+                </td>
+                <td style={{ textAlign: 'center' }}>
+                  <strong style={{ color: 'var(--success)' }}>
+                    {topper.score} / {activeResult.maxScore}
+                  </strong>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="card">
+      <div className="card student-animate student-delay-2">
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>
           {activeResult.isMixedSubject ? 'Subject-wise' : 'Sub-Topic-wise'} Accuracy Comparison
         </h3>

@@ -1,7 +1,8 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-// Load common root .env file when running locally outside Docker
+// Load backend/.env first, then fallback to root .env
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const ENV = {
@@ -24,4 +25,5 @@ export const ENV = {
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
   MAIL_FROM: process.env.MAIL_FROM || 'noreply@spet.edu.in',
+  FRONTEND_URL: process.env.FRONTEND_URL || process.env.CORS_ORIGIN || 'http://localhost:3000',
 };

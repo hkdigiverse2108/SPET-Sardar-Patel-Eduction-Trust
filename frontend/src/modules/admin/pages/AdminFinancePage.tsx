@@ -1,21 +1,73 @@
-import { useState } from 'react';
-import { FileText, IndianRupee, Printer, UserPlus, Users } from 'lucide-react';
+import { useState, type ChangeEvent } from 'react';
+import { FileText, IndianRupee, Printer, Settings, Upload, UserPlus, Users } from 'lucide-react';
+import apiClient from '@/common/api/apiClient';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StatCard } from '@/common/components/StatCard';
 import { DataTable, type DataTableColumn } from '@/common/components/DataTable';
 import { Badge } from '@/common/components/Badge';
 import { Button } from '@/common/components/Button';
+import { Input } from '@/common/components/Input';
 import { Modal } from '@/common/components/Modal';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/context/ToastContext';
-import { APP_CONFIG } from '@/common/constants/app.constants';
 import type { MonthlyBillingRecord } from '@/common/types/domain.types';
 import { formatCurrencyINR } from '@/common/utils/common.utils';
+import {
+  DEFAULT_INVOICE_SETTINGS,
+  printTaxInvoice,
+  TaxInvoice,
+  type InvoiceSettings,
+} from '@/modules/admin/components/TaxInvoice';
+
+const INVOICE_SETTINGS_KEY = 'spet_invoice_settings';
+
+function resolveMediaUrl(url: string): string {
+  if (!url) return '';
+  if (/^(https?:|blob:|data:)/i.test(url)) return url;
+  const backendOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+  return `${backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function loadInvoiceSettings(): InvoiceSettings {
+  try {
+    const raw = localStorage.getItem(INVOICE_SETTINGS_KEY);
+    if (raw) return { ...DEFAULT_INVOICE_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_INVOICE_SETTINGS;
+}
 
 export function AdminFinancePage() {
   const { billingHistory, markInvoiceGenerated } = useAppData();
   const { showToast } = useToast();
   const [selectedInvoice, setSelectedInvoice] = useState<MonthlyBillingRecord | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [invoiceSettings, setInvoiceSettings] = useState<InvoiceSettings>(loadInvoiceSettings);
+  const [draftSettings, setDraftSettings] = useState<InvoiceSettings>(loadInvoiceSettings);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await apiClient.post('/upload?folder=invoices', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const url = res.data?.data?.url;
+      if (url) {
+        setDraftSettings((s) => ({ ...s, logoUrl: resolveMediaUrl(url) }));
+        showToast('Company logo uploaded!', 'success');
+      }
+    } catch {
+      showToast('Failed to upload logo.', 'error');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const current = billingHistory[billingHistory.length - 1];
 
@@ -25,7 +77,15 @@ export function AdminFinancePage() {
     { key: 'new', header: 'New This Month', render: (r) => <Badge variant="info">+{r.newStudents}</Badge> },
     { key: 'total', header: 'Total Activated', render: (r) => <strong>{r.totalActiveStudents}</strong> },
     { key: 'rate', header: 'Rate', render: (r) => `₹${r.ratePerStudent}/student` },
-    { key: 'amount', header: 'Total (incl. GST)', render: (r) => <strong>{formatCurrencyINR(r.totalAmount)}</strong> },
+    {
+      key: 'amount',
+      header: invoiceSettings.includeGst ? 'Total (incl. GST)' : 'Total (Without GST)',
+      render: (r) => (
+        <strong>
+          {formatCurrencyINR(invoiceSettings.includeGst ? r.totalAmount : r.subtotal)}
+        </strong>
+      ),
+    },
     {
       key: 'status',
       header: 'Status',
@@ -58,17 +118,29 @@ export function AdminFinancePage() {
     <div>
       <PageHeader
         title="Finance & White-Label Billing"
-        subtitle={`${APP_CONFIG.WHITE_LABEL_PARTNER} → ${APP_CONFIG.TRUST_NAME} (₹25 per cumulative active student/month)`}
+        subtitle={`${invoiceSettings.companyName} → ${invoiceSettings.clientName} (₹25 per cumulative active student/month)`}
         breadcrumbs={[{ label: 'Admin', to: '/admin/dashboard' }, { label: 'Finance & Billing' }]}
         actions={
-          current && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Button
-              onClick={() => setSelectedInvoice(current)}
-              leftIcon={<FileText size={16} />}
+              variant="secondary"
+              leftIcon={<Settings size={15} />}
+              onClick={() => {
+                setDraftSettings(invoiceSettings);
+                setSettingsOpen(true);
+              }}
             >
-              Generate Current Month Invoice
+              Invoice Settings
             </Button>
-          )
+            {current && (
+              <Button
+                onClick={() => setSelectedInvoice(current)}
+                leftIcon={<FileText size={16} />}
+              >
+                Generate Current Month Invoice
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -96,8 +168,14 @@ export function AdminFinancePage() {
         />
         <StatCard
           title="Monthly Invoice Total"
-          value={formatCurrencyINR(current?.totalAmount ?? 0)}
-          subtitle={`Subtotal ${formatCurrencyINR(current?.subtotal ?? 0)} + 18% GST`}
+          value={formatCurrencyINR(
+            invoiceSettings.includeGst ? current?.totalAmount ?? 0 : current?.subtotal ?? 0
+          )}
+          subtitle={
+            invoiceSettings.includeGst
+              ? `Subtotal ${formatCurrencyINR(current?.subtotal ?? 0)} + 18% GST`
+              : `Without GST (Subtotal ${formatCurrencyINR(current?.subtotal ?? 0)})`
+          }
           icon={<IndianRupee size={20} />}
           accentColor="#10b981"
         />
@@ -108,8 +186,9 @@ export function AdminFinancePage() {
       <Modal
         isOpen={Boolean(selectedInvoice)}
         onClose={() => setSelectedInvoice(null)}
-        title={`Tax Invoice — ${selectedInvoice?.invoiceNumber}`}
-        maxWidth={680}
+        title={selectedInvoice ? `Tax Invoice — ${selectedInvoice.invoiceNumber}` : 'Tax Invoice'}
+        subtitle="A4 layout used for Print / Save PDF"
+        maxWidth={920}
         footer={
           <>
             <Button variant="secondary" onClick={() => setSelectedInvoice(null)}>
@@ -118,8 +197,12 @@ export function AdminFinancePage() {
             <Button
               leftIcon={<Printer size={15} />}
               onClick={() => {
-                window.print();
-                showToast('Invoice sent to print/PDF dialog.', 'success');
+                if (!selectedInvoice) return;
+                const opened = printTaxInvoice(selectedInvoice.invoiceNumber);
+                showToast(
+                  opened ? 'Invoice sent to the print / PDF dialog.' : 'Could not open the invoice for printing.',
+                  opened ? 'success' : 'error'
+                );
               }}
             >
               Print / Save PDF
@@ -127,74 +210,158 @@ export function AdminFinancePage() {
           </>
         }
       >
-        {selectedInvoice && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 12,
-                paddingBottom: 14,
-                borderBottom: '1px solid var(--border-color)',
+        {selectedInvoice && <TaxInvoice invoice={selectedInvoice} settings={invoiceSettings} />}
+      </Modal>
+
+      {/* Invoice & Billing Settings Modal */}
+      <Modal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Invoice & Billing Settings"
+        subtitle="Customize company logo, address, GSTIN, and GST calculation"
+        maxWidth={640}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSettingsOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setInvoiceSettings(draftSettings);
+                try {
+                  localStorage.setItem(INVOICE_SETTINGS_KEY, JSON.stringify(draftSettings));
+                } catch {
+                  // ignore storage errors
+                }
+                setSettingsOpen(false);
+                showToast('Invoice settings saved!', 'success');
               }}
             >
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--primary)' }}>
-                  {APP_CONFIG.WHITE_LABEL_PARTNER}
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)', maxWidth: 300 }}>
-                  {APP_CONFIG.PARTNER_ADDRESS}
-                </div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 4 }}>
-                  GSTIN: {APP_CONFIG.PARTNER_GSTIN}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Billed To</div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{APP_CONFIG.TRUST_NAME}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  Period: {selectedInvoice.monthLabel}
-                </div>
-              </div>
+              Save Settings
+            </Button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label className="form-label">Company Logo</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              {draftSettings.logoUrl && (
+                <img
+                  src={resolveMediaUrl(draftSettings.logoUrl)}
+                  alt="Company Logo"
+                  style={{ maxHeight: 48, maxWidth: 160, objectFit: 'contain', borderRadius: 6, border: '1px solid var(--border-color)', padding: 4 }}
+                />
+              )}
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  border: '1px dashed var(--border-strong)',
+                  background: 'var(--bg-surface-alt)',
+                  color: 'var(--text-primary)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Upload size={15} />
+                <span>{uploadingLogo ? 'Uploading...' : draftSettings.logoUrl ? 'Replace Logo' : 'Upload Logo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoUpload}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              {draftSettings.logoUrl && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setDraftSettings((s) => ({ ...s, logoUrl: '' }))}
+                >
+                  Remove Logo
+                </Button>
+              )}
             </div>
+            {draftSettings.logoUrl && (
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginTop: 10,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(draftSettings.hideCompanyNameWithLogo)}
+                  onChange={(e) =>
+                    setDraftSettings((s) => ({ ...s, hideCompanyNameWithLogo: e.target.checked }))
+                  }
+                />
+                <span>Logo already includes company name (hide text name on invoice)</span>
+              </label>
+            )}
+          </div>
 
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Students</th>
-                    <th>Rate</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Existing Activated Students (Carried Forward)</td>
-                    <td>{selectedInvoice.previousStudents}</td>
-                    <td>₹{selectedInvoice.ratePerStudent}</td>
-                    <td>{formatCurrencyINR(selectedInvoice.previousStudents * selectedInvoice.ratePerStudent)}</td>
-                  </tr>
-                  <tr>
-                    <td>New Registered Students ({selectedInvoice.monthLabel})</td>
-                    <td>{selectedInvoice.newStudents}</td>
-                    <td>₹{selectedInvoice.ratePerStudent}</td>
-                    <td>{formatCurrencyINR(selectedInvoice.newStudents * selectedInvoice.ratePerStudent)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <Input
+              label="Company Name"
+              value={draftSettings.companyName}
+              onChange={(e) => setDraftSettings((s) => ({ ...s, companyName: e.target.value }))}
+            />
+            <Input
+              label="Client / Trust Name"
+              value={draftSettings.clientName}
+              onChange={(e) => setDraftSettings((s) => ({ ...s, clientName: e.target.value }))}
+            />
+          </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, fontSize: 13.5 }}>
-              <div>Subtotal: <strong>{formatCurrencyINR(selectedInvoice.subtotal)}</strong></div>
-              <div>GST (18%): <strong>{formatCurrencyINR(selectedInvoice.gstAmount)}</strong></div>
-              <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--primary)' }}>
-                Grand Total: {formatCurrencyINR(selectedInvoice.totalAmount)}
+          <Input
+            label="Company Address"
+            value={draftSettings.companyAddress}
+            onChange={(e) => setDraftSettings((s) => ({ ...s, companyAddress: e.target.value }))}
+          />
+
+          <div className="grid-2" style={{ gap: 12, alignItems: 'end' }}>
+            <Input
+              label="GSTIN"
+              value={draftSettings.gstin}
+              onChange={(e) => setDraftSettings((s) => ({ ...s, gstin: e.target.value.toUpperCase() }))}
+            />
+
+            <div>
+              <label className="form-label">GST Option</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={draftSettings.includeGst ? 'primary' : 'secondary'}
+                  onClick={() => setDraftSettings((s) => ({ ...s, includeGst: true }))}
+                >
+                  With 18% GST
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={!draftSettings.includeGst ? 'primary' : 'secondary'}
+                  onClick={() => setDraftSettings((s) => ({ ...s, includeGst: false }))}
+                >
+                  Without GST
+                </Button>
               </div>
             </div>
           </div>
-        )}
+        </div>
       </Modal>
     </div>
   );

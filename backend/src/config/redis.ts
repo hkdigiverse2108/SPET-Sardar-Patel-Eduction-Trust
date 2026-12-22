@@ -6,7 +6,8 @@ export const redisClient = new Redis({
   port: ENV.REDIS_PORT,
   maxRetriesPerRequest: 2,
   retryStrategy(times) {
-    return Math.min(times * 200, 2000);
+    if (times > 2) return null;
+    return Math.min(times * 200, 1000);
   },
 });
 

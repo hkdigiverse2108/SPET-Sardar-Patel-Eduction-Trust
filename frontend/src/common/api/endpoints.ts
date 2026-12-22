@@ -1,8 +1,8 @@
 export const ENDPOINTS = {
   AUTH: {
     LOGIN: '/auth/login',
-    OTR_LOGIN: '/auth/otr-login',
     SIGNUP: '/auth/signup',
+    FORGOT_PASSWORD: '/auth/forgot-password',
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
   },

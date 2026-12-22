@@ -24,6 +24,7 @@ export interface QuestionStatement {
   textEn: string;
   textHi?: string;
   textGu?: string;
+  imageUrl?: string;
 }
 
 export interface QuestionOption {
@@ -31,23 +32,46 @@ export interface QuestionOption {
   textEn: string;
   textHi?: string;
   textGu?: string;
+  imageUrl?: string;
 }
+
+export type BackendQuestionType =
+  | 'normal'
+  | 'statement'
+  | 'pair'
+  | 'normal-csat'
+  | 'pair-csat'
+  | 'statement-csat';
 
 export interface QuestionItem {
   id: string;
+  contestId?: string;
   categoryCode: 'UPSC' | 'GPSC';
+  categoryType?: 'concept' | 'aptitude' | 'random';
   subject: string;
   subTopic: string;
   format: QuestionFormat;
+  questionType?: BackendQuestionType;
+  imageUrl?: string;
   titleEn: string;
   titleHi?: string;
   titleGu?: string;
+  lastQuestionEn?: string;
+  lastQuestionHi?: string;
+  lastQuestionGu?: string;
   statements: QuestionStatement[];
+  pairColumns?: string[];
+  pairRows?: string[][];
+  pairColumnsHi?: string[];
+  pairRowsHi?: string[][];
+  pairColumnsGu?: string[];
+  pairRowsGu?: string[][];
   options: QuestionOption[];
   correctOption: 'A' | 'B' | 'C' | 'D';
   solutionEn: string;
   solutionHi?: string;
   solutionGu?: string;
+  solutionImageUrl?: string;
   marks: number;
   negativeMarks: number;
   createdAt: string;

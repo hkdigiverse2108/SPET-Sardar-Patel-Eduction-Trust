@@ -7,6 +7,7 @@ import { Badge } from '@/common/components/Badge';
 import { useAppData } from '@/context/AppDataContext';
 import { CONFIDENCE_TAGS } from '@/common/constants/app.constants';
 import { formatDuration } from '@/common/utils/common.utils';
+import '../student.css';
 
 export function OverviewReportPage() {
   const { activeResult } = useAppData();
@@ -45,39 +46,39 @@ export function OverviewReportPage() {
         }
       />
 
-      <div className="grid-stats" style={{ marginBottom: 22 }}>
+      <div className="grid-stats student-animate student-delay-1" style={{ marginBottom: 22 }}>
         <StatCard
           title="Total Score"
           value={`${activeResult.score} / ${activeResult.maxScore}`}
           subtitle="With negative marking"
           icon={<Target size={20} />}
-          accentColor="#4f46e5"
+          accentColor="#ea580c"
         />
         <StatCard
           title="All-Gujarat Rank"
           value={`#${activeResult.rank}`}
           subtitle={`Out of ${activeResult.totalParticipants} aspirants`}
           icon={<Award size={20} />}
-          accentColor="#f59e0b"
+          accentColor="#ea580c"
         />
         <StatCard
           title="Accuracy"
           value={`${activeResult.accuracyPercent}%`}
           subtitle={`${activeResult.correctCount} Correct • ${activeResult.incorrectCount} Wrong • ${activeResult.skippedCount} Skipped`}
           icon={<CheckCircle2 size={20} />}
-          accentColor="#10b981"
+          accentColor="#ea580c"
         />
         <StatCard
           title="Time Taken"
           value={formatDuration(activeResult.totalTimeSeconds)}
           subtitle="Total exam duration"
           icon={<Clock size={20} />}
-          accentColor="#0ea5e9"
+          accentColor="#ea580c"
         />
       </div>
 
-      <div className="grid-2">
-        <div className="card">
+      <div className="grid-2 student-animate student-delay-2">
+        <div className="card card-hover">
           <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>
             Question Attempt Breakdown
           </h3>

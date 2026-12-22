@@ -1,0 +1,493 @@
+.spet-datepicker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.spet-datepicker--editorial {
+  gap: 7px;
+}
+
+.spet-datepicker__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.spet-datepicker--editorial .spet-datepicker__label {
+  color: #162638;
+}
+
+.spet-datepicker__required {
+  color: var(--danger);
+}
+
+.spet-datepicker__trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.spet-datepicker__trigger:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.spet-datepicker__trigger:focus-visible,
+.spet-datepicker__trigger.is-open {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.spet-datepicker__trigger.is-invalid {
+  border-color: var(--danger);
+}
+
+.spet-datepicker__trigger.is-invalid:focus-visible,
+.spet-datepicker__trigger.is-invalid.is-open {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.spet-datepicker__trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.spet-datepicker--editorial .spet-datepicker__trigger {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111315;
+  font-size: 14.5px;
+}
+
+.spet-datepicker--editorial .spet-datepicker__trigger:hover:not(:disabled) {
+  border-color: #a1a1aa;
+}
+
+.spet-datepicker--editorial .spet-datepicker__trigger:focus-visible,
+.spet-datepicker--editorial .spet-datepicker__trigger.is-open {
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+}
+
+.spet-datepicker--editorial .spet-datepicker__trigger.is-invalid {
+  border-color: #c53030;
+}
+
+.spet-datepicker--editorial .spet-datepicker__trigger.is-invalid:focus-visible,
+.spet-datepicker--editorial .spet-datepicker__trigger.is-invalid.is-open {
+  box-shadow: 0 0 0 3px rgba(197, 48, 48, 0.12);
+}
+
+.spet-datepicker__trigger-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.spet-datepicker__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.spet-datepicker--editorial .spet-datepicker__icon {
+  color: #6b7685;
+}
+
+.spet-datepicker__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.spet-datepicker__value.is-placeholder {
+  color: var(--text-muted);
+}
+
+.spet-datepicker--editorial .spet-datepicker__value.is-placeholder {
+  color: #8b95a3;
+}
+
+.spet-datepicker__chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.spet-datepicker__trigger.is-open .spet-datepicker__chevron {
+  transform: rotate(180deg);
+}
+
+.spet-datepicker__error {
+  font-size: 12px;
+  color: var(--danger);
+  line-height: 1.3;
+}
+
+.spet-datepicker--editorial .spet-datepicker__error {
+  color: #c53030;
+}
+
+/* Popover */
+.spet-datepicker__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: 304px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: spet-cal-enter 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spet-datepicker__popover.is-align-right {
+  left: auto;
+  right: 0;
+}
+
+.spet-datepicker__popover.is-above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.spet-datepicker--editorial .spet-datepicker__popover {
+  background: #ffffff;
+  border: 1px solid #dce2ea;
+  box-shadow:
+    0 18px 42px -12px rgba(14, 34, 56, 0.18),
+    0 4px 12px -2px rgba(14, 34, 56, 0.06);
+}
+
+@keyframes spet-cal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* DayPicker v10 overrides */
+.spet-cal-root {
+  --dp-accent: var(--primary);
+  --dp-accent-fg: #ffffff;
+  --dp-surface: var(--bg-surface);
+  --dp-surface-alt: var(--bg-surface-alt);
+  --dp-hover: var(--bg-hover);
+  --dp-text: var(--text-primary);
+  --dp-muted: var(--text-muted);
+  --dp-border: var(--border-color);
+  --dp-today-ring: var(--primary);
+
+  padding: 14px 14px 10px;
+  color: var(--dp-text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: none;
+}
+
+.spet-datepicker--editorial .spet-cal-root {
+  --dp-accent: #ea580c;
+  --dp-accent-fg: #ffffff;
+  --dp-surface: #ffffff;
+  --dp-surface-alt: #f8f7f5;
+  --dp-hover: #fff7ed;
+  --dp-text: #111315;
+  --dp-muted: #71717a;
+  --dp-border: #e4e4e7;
+  --dp-today-ring: #111315;
+}
+
+.spet-cal-months {
+  position: relative;
+}
+
+.spet-cal-month {
+  width: 100%;
+}
+
+.spet-cal-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-right: 64px;
+  min-height: 32px;
+}
+
+.spet-cal-caption-label {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dp-text);
+  letter-spacing: -0.01em;
+}
+
+.spet-cal-dropdowns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.spet-cal-dropdown-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.spet-cal-dropdown {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--dp-surface-alt);
+  color: var(--dp-text);
+  border: 1px solid var(--dp-border);
+  border-radius: 6px;
+  padding: 5px 24px 5px 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.spet-cal-dropdown:hover {
+  background: var(--dp-hover);
+}
+
+.spet-cal-dropdown:focus-visible {
+  border-color: var(--dp-accent);
+}
+
+.spet-cal-dropdown-root::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid var(--dp-muted);
+  border-bottom: 1.5px solid var(--dp-muted);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
+/* Hide react-day-picker's visual caption span when dropdowns are active */
+.spet-cal-dropdown-root .spet-cal-caption-label {
+  display: none;
+}
+
+.spet-cal-nav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+}
+
+.spet-cal-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--dp-border);
+  background: var(--dp-surface);
+  color: var(--dp-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.spet-cal-nav-btn:hover:not(:disabled) {
+  background: var(--dp-hover);
+  color: var(--dp-text);
+}
+
+.spet-cal-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.spet-cal-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.spet-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 6px;
+}
+
+.spet-cal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dp-muted);
+  padding: 4px 0;
+}
+
+.spet-cal-weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spet-cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.spet-cal-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px;
+}
+
+.spet-cal-day-btn {
+  width: 36px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dp-text);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.spet-cal-day-btn:hover:not(:disabled) {
+  background: var(--dp-hover);
+}
+
+.spet-cal-day.is-outside .spet-cal-day-btn {
+  color: var(--dp-muted);
+  opacity: 0.45;
+}
+
+.spet-cal-day.is-today .spet-cal-day-btn {
+  border-color: var(--dp-today-ring);
+  font-weight: 700;
+}
+
+.spet-cal-day.is-selected .spet-cal-day-btn,
+.spet-cal-day.is-selected .spet-cal-day-btn:hover {
+  background: var(--dp-accent);
+  color: var(--dp-accent-fg);
+  border-color: var(--dp-accent);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(14, 34, 56, 0.22);
+}
+
+.spet-cal-day.is-disabled .spet-cal-day-btn {
+  color: var(--dp-muted);
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Footer */
+.spet-datepicker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+}
+
+.spet-datepicker--editorial .spet-datepicker__footer {
+  border-top-color: #ebe6dc;
+  background: #fcfbf7;
+}
+
+.spet-datepicker__footer-btn {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.spet-datepicker__footer-btn--clear {
+  color: var(--text-muted);
+}
+
+.spet-datepicker__footer-btn--clear:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.spet-datepicker__footer-btn--today {
+  color: var(--primary);
+}
+
+.spet-datepicker__footer-btn--today:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.spet-datepicker--editorial .spet-datepicker__footer-btn--clear {
+  color: #6b7685;
+}
+
+.spet-datepicker--editorial .spet-datepicker__footer-btn--clear:hover:not(:disabled) {
+  color: #0e2238;
+  background: #f1ede4;
+}
+
+.spet-datepicker--editorial .spet-datepicker__footer-btn--today {
+  color: #ea580c;
+}
+
+.spet-datepicker--editorial .spet-datepicker__footer-btn--today:hover:not(:disabled) {
+  background: #fff7ed;
+}

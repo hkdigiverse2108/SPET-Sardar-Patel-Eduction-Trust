@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { ContestModel } from '../models/Contest.model';
 import { generateHourlySlots } from '../common/constants';
+import { evaluateJoinWindow, joinedDuringWindow } from '../common/contestWindow';
 import { sendError, sendSuccess } from '../common/response';
 import { buildCacheKey, delCacheByPattern, getCache, setCache } from '../config/redis';
 import type { AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -67,13 +68,13 @@ export async function createContest(req: Request, res: Response) {
       type,
       categoryCode: categoryCode || 'UPSC',
       subjects: Array.isArray(subjects) ? subjects : ['Full Mixed Subject'],
-      questionCount: Number(questionCount) || 10,
-      durationMinutes: Number(durationMinutes) || 15,
-      positiveMarks: Number(positiveMarks) || 2,
-      negativeMarks: Number(negativeMarks) ?? 0.66,
-      stackNumber: Number(stackNumber) || 5,
-      entryFee: Number(entryFee) || 0,
-      prizePerStudent: Number(prizePerStudent) || 0,
+      questionCount: Number.isFinite(Number(questionCount)) ? Number(questionCount) : 10,
+      durationMinutes: Number.isFinite(Number(durationMinutes)) ? Number(durationMinutes) : 15,
+      positiveMarks: Number.isFinite(Number(positiveMarks)) ? Number(positiveMarks) : 2,
+      negativeMarks: Number.isFinite(Number(negativeMarks)) ? Number(negativeMarks) : 0.66,
+      stackNumber: Number.isFinite(Number(stackNumber)) ? Number(stackNumber) : 5,
+      entryFee: Number.isFinite(Number(entryFee)) ? Number(entryFee) : 0,
+      prizePerStudent: Number.isFinite(Number(prizePerStudent)) ? Number(prizePerStudent) : 0,
       maxParticipants: maxP,
       ranks: Array.isArray(ranks) ? ranks : [],
       slots,

@@ -1,13 +1,19 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/common/components/Button';
 import { Badge } from '@/common/components/Badge';
+import { SearchInput } from '@/common/components/SearchInput';
+import { Select } from '@/common/components/Select';
 import { useAppData } from '@/context/AppDataContext';
 import { MISTAKE_REASONS } from '@/common/constants/app.constants';
+import '../student.css';
 
 export function MistakeMapReportPage() {
   const { activeResult } = useAppData();
   const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [reasonFilter, setReasonFilter] = useState('ALL');
 
   const wrongQuestions = activeResult.questions.filter((q) => {
     const att = activeResult.attempts[q.id];
@@ -35,9 +41,9 @@ export function MistakeMapReportPage() {
         }
       />
 
-      <div className="grid-stats" style={{ marginBottom: 22 }}>
+      <div className="grid-stats student-animate student-delay-1" style={{ marginBottom: 22 }}>
         {reasonCounts.map((item) => (
-          <div key={item.id} className="card" style={{ borderTop: `4px solid ${item.color}` }}>
+          <div key={item.id} className="card card-hover" style={{ borderTop: `4px solid ${item.color}` }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: item.color }}>{item.label}</div>
             <div style={{ fontSize: 26, fontWeight: 800, margin: '6px 0' }}>
               {item.count} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>({item.pct}%)</span>
@@ -47,33 +53,66 @@ export function MistakeMapReportPage() {
         ))}
       </div>
 
-      <div className="card">
-        <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>
-          Wrong Questions & Root Cause ({wrongQuestions.length} total wrong)
-        </h3>
+      <div className="card student-animate student-delay-2">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 16,
+          }}
+        >
+          <h3 style={{ fontSize: 16, fontWeight: 700 }}>
+            Wrong Questions & Root Cause ({wrongQuestions.length} total wrong)
+          </h3>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search wrong questions..."
+            />
+            <div style={{ minWidth: 185 }}>
+              <Select
+                value={reasonFilter}
+                onChange={(e) => setReasonFilter(e.target.value)}
+                options={[
+                  { label: 'All Mistake Reasons', value: 'ALL' },
+                  { label: 'Untagged Only', value: 'UNTAGGED' },
+                  ...MISTAKE_REASONS.map((r) => ({ label: r.label, value: r.id })),
+                ]}
+              />
+            </div>
+          </div>
+        </div>
         {wrongQuestions.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: 13.5 }}>
             No wrong answers in this exam! Great accuracy.
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {wrongQuestions.map((q) => {
+            {wrongQuestions
+              .filter((q) => {
+                const reasonId = activeResult.attempts[q.id]?.mistakeReason;
+                const matchReason =
+                  reasonFilter === 'ALL' ||
+                  (reasonFilter === 'UNTAGGED' ? !reasonId : reasonId === reasonFilter);
+                const s = search.trim().toLowerCase();
+                const matchSearch =
+                  !s ||
+                  q.titleEn.toLowerCase().includes(s) ||
+                  q.subject.toLowerCase().includes(s) ||
+                  q.subTopic.toLowerCase().includes(s);
+                return matchReason && matchSearch;
+              })
+              .map((q) => {
               const reasonId = activeResult.attempts[q.id]?.mistakeReason;
               const reasonObj = MISTAKE_REASONS.find((r) => r.id === reasonId);
               return (
                 <div
                   key={q.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '12px 14px',
-                    borderRadius: 10,
-                    background: 'var(--bg-surface-alt)',
-                    border: '1px solid var(--border-color)',
-                    flexWrap: 'wrap',
-                  }}
+                  className="student-question-row"
                 >
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 13.5 }}>{q.titleEn}</div>

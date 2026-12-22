@@ -6,6 +6,8 @@ import { Badge } from '@/common/components/Badge';
 import { Modal } from '@/common/components/Modal';
 import { Input } from '@/common/components/Input';
 import { Select } from '@/common/components/Select';
+import { SearchInput } from '@/common/components/SearchInput';
+import { DatePicker } from '@/common/components/DatePicker';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/context/ToastContext';
 import type { ContestType, PrizeRankTier } from '@/common/types/domain.types';
@@ -16,14 +18,17 @@ export function AdminContestsPage() {
   const { showToast } = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [catFilter, setCatFilter] = useState('ALL');
   const [title, setTitle] = useState('');
   const [type, setType] = useState<ContestType>('mega');
   const [categoryCode, setCategoryCode] = useState<'UPSC' | 'GPSC'>('UPSC');
   const [selectedSubject, setSelectedSubject] = useState('Indian Polity');
-  const [questionCount, setQuestionCount] = useState(50);
-  const [entryFee, setEntryFee] = useState(0);
-  const [prizePerStudent, setPrizePerStudent] = useState(25);
-  const [maxParticipants, setMaxParticipants] = useState(1000);
+  const [questionCount, setQuestionCount] = useState('50');
+  const [entryFee, setEntryFee] = useState('0');
+  const [prizePerStudent, setPrizePerStudent] = useState('25');
+  const [maxParticipants, setMaxParticipants] = useState('1000');
   const [startDate, setStartDate] = useState('2026-12-20');
   const [endDate, setEndDate] = useState('2026-12-25');
   const [prizeTiers, setPrizeTiers] = useState<PrizeRankTier[]>([
@@ -32,22 +37,61 @@ export function AdminContestsPage() {
     { rankFrom: 3, rankTo: 3, amount: 2000 },
   ]);
 
-  const totalPool = prizePerStudent * maxParticipants;
+  const parsedQuestionCount = Number(questionCount) || 0;
+  const parsedEntryFee = entryFee === '' ? 0 : Number(entryFee);
+  const parsedPrizePerStudent = prizePerStudent === '' ? 0 : Number(prizePerStudent);
+  const parsedMaxParticipants = Number(maxParticipants) || 0;
+  const totalPool = parsedPrizePerStudent * parsedMaxParticipants;
 
   const handleCreate = (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      showToast('Please enter a contest title.', 'warning');
+      return;
+    }
+    if (parsedQuestionCount < 1 || parsedQuestionCount > 200) {
+      showToast('Question count must be between 1 and 200.', 'warning');
+      return;
+    }
+    if (parsedEntryFee < 0 || Number.isNaN(parsedEntryFee)) {
+      showToast('Entry fee cannot be negative.', 'warning');
+      return;
+    }
+    if (parsedPrizePerStudent < 0 || Number.isNaN(parsedPrizePerStudent)) {
+      showToast('Prize per student cannot be negative.', 'warning');
+      return;
+    }
+    if (
+      type !== 'head_to_head' &&
+      type !== 'quad' &&
+      type !== 'group' &&
+      parsedMaxParticipants < 1
+    ) {
+      showToast('Max participants must be at least 1.', 'warning');
+      return;
+    }
+    if (startDate && endDate && endDate < startDate) {
+      showToast('End date cannot be earlier than start date.', 'warning');
+      return;
+    }
+
     addContest({
       title: title.trim(),
       type,
       categoryCode,
       subjects: [selectedSubject],
-      questionCount: Number(questionCount),
-      durationMinutes: Math.max(10, Math.round(Number(questionCount) * 1.2)),
-      entryFee: Number(entryFee),
-      prizePerStudent: Number(prizePerStudent),
+      questionCount: parsedQuestionCount,
+      durationMinutes: Math.max(10, Math.round(parsedQuestionCount * 1.2)),
+      entryFee: parsedEntryFee,
+      prizePerStudent: parsedPrizePerStudent,
       maxParticipants:
-        type === 'head_to_head' ? 2 : type === 'quad' ? 4 : type === 'group' ? 10 : Number(maxParticipants),
+        type === 'head_to_head'
+          ? 2
+          : type === 'quad'
+          ? 4
+          : type === 'group'
+          ? 10
+          : parsedMaxParticipants,
       prizeTiers,
       startDate,
       endDate,
@@ -72,56 +116,174 @@ export function AdminContestsPage() {
         }
       />
 
+      <div
+        className="card"
+        style={{
+          marginBottom: 18,
+          display: 'flex',
+          gap: 12,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search contests by title or subject..."
+        />
+        <div style={{ minWidth: 165 }}>
+          <Select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            options={[
+              { label: 'All Types', value: 'ALL' },
+              { label: 'Mega Contest', value: 'mega' },
+              { label: 'Head-to-Head', value: 'head_to_head' },
+              { label: 'Quad (4)', value: 'quad' },
+              { label: 'Group (10)', value: 'group' },
+              { label: 'On The Spot', value: 'on_the_spot' },
+            ]}
+          />
+        </div>
+        <div style={{ minWidth: 160 }}>
+          <Select
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            options={[
+              { label: 'All Categories', value: 'ALL' },
+              { label: 'UPSC', value: 'UPSC' },
+              { label: 'GPSC', value: 'GPSC' },
+            ]}
+          />
+        </div>
+      </div>
+
       <div className="grid-2">
-        {contests.map((cnt) => (
-          <div key={cnt.id} className="card card-hover" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-              <div>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
-                  <Badge variant={cnt.type === 'mega' ? 'primary' : 'info'}>
-                    {cnt.type.replace(/_/g, ' ').toUpperCase()}
-                  </Badge>
-                  <Badge variant="neutral">{cnt.categoryCode}</Badge>
-                  {cnt.isAutoGenerated && <Badge variant="success">Auto-Generated</Badge>}
+        {contests
+          .filter((cnt) => {
+            const q = search.trim().toLowerCase();
+            const matchSearch =
+              !q ||
+              cnt.title.toLowerCase().includes(q) ||
+              cnt.subjects.some((s) => s.toLowerCase().includes(q));
+            const matchType = typeFilter === 'ALL' || cnt.type === typeFilter;
+            const matchCat = catFilter === 'ALL' || cnt.categoryCode === catFilter;
+            return matchSearch && matchType && matchCat;
+          })
+          .map((cnt) => {
+            const accentMap: Record<string, string> = {
+              mega: '#ea580c',
+              head_to_head: '#2563eb',
+              quad: '#7c3aed',
+              group: '#16a34a',
+              on_the_spot: '#d97706',
+            };
+            const accent = accentMap[cnt.type] || '#ea580c';
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const scheduleStatus =
+              cnt.status === 'completed'
+                ? { label: 'Completed', variant: 'neutral' as const }
+                : cnt.startDate && cnt.startDate > todayIso
+                ? { label: 'Upcoming', variant: 'warning' as const }
+                : { label: 'Live Now', variant: 'success' as const };
+
+            return (
+              <div
+                key={cnt.id}
+                className="card card-hover"
+                style={{
+                  padding: 0,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <div style={{ height: 4, background: accent }} />
+                <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                        <Badge variant={cnt.type === 'mega' ? 'primary' : 'info'}>
+                          {cnt.type.replace(/_/g, ' ').toUpperCase()}
+                        </Badge>
+                        <Badge variant="neutral">{cnt.categoryCode}</Badge>
+                        <Badge variant={scheduleStatus.variant}>{scheduleStatus.label}</Badge>
+                        {cnt.isAutoGenerated && <Badge variant="success">Auto-Generated</Badge>}
+                      </div>
+                      <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: 0 }}>{cnt.title}</h3>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                        {cnt.subjects.join(', ')} · <strong>{cnt.questionCount} Qs</strong> ·{' '}
+                        <strong>{cnt.durationMinutes} mins</strong>
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 10,
+                        background: 'var(--bg-surface-alt)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Trophy size={18} style={{ color: accent }} />
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Entry Fee</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: cnt.entryFee === 0 ? '#16a34a' : 'var(--text-primary)' }}>
+                        {cnt.entryFee === 0 ? 'FREE' : formatCurrencyINR(cnt.entryFee)}
+                      </div>
+                    </div>
+                    <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Prize / Student</div>
+                      <div style={{ fontSize: 13, fontWeight: 800 }}>{formatCurrencyINR(cnt.prizePerStudent)}</div>
+                    </div>
+                    <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Total Pool</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#ea580c' }}>
+                        {formatCurrencyINR(cnt.prizePerStudent * cnt.maxParticipants)}
+                      </div>
+                    </div>
+                    <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>Joined</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Users size={13} /> {cnt.currentParticipants}/{cnt.maxParticipants}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                    <span>
+                      Schedule:{' '}
+                      <strong>
+                        {cnt.startDate ? cnt.startDate.split('-').reverse().join('-') : '—'}
+                      </strong>{' '}
+                      to{' '}
+                      <strong>
+                        {cnt.endDate ? cnt.endDate.split('-').reverse().join('-') : '—'}
+                      </strong>
+                    </span>
+                    {cnt.slots && (
+                      <span>
+                        1-hour slots: <strong>{cnt.slots.length} slots</strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>{cnt.title}</h3>
               </div>
-              <Trophy size={20} style={{ color: 'var(--warning)', flexShrink: 0 }} />
-            </div>
-
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              Subjects: <strong>{cnt.subjects.join(', ')}</strong> • {cnt.questionCount} Questions •{' '}
-              {cnt.durationMinutes} mins
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '10px 12px',
-                borderRadius: 10,
-                background: 'var(--bg-surface-alt)',
-                fontSize: 13,
-              }}
-            >
-              <span>
-                Entry Fee: <strong>{cnt.entryFee === 0 ? 'FREE' : formatCurrencyINR(cnt.entryFee)}</strong>
-              </span>
-              <span>
-                Prize/Student: <strong>{formatCurrencyINR(cnt.prizePerStudent)}</strong>
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Users size={14} /> {cnt.currentParticipants}/{cnt.maxParticipants}
-              </span>
-            </div>
-
-            {cnt.slots && (
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Auto-generated 1-hour slots: <strong>{cnt.slots.length} slots</strong> ({cnt.startDate} to {cnt.endDate})
-              </div>
-            )}
-          </div>
-        ))}
+            );
+          })}
       </div>
 
       <Modal
@@ -176,10 +338,10 @@ export function AdminContestsPage() {
             <Input
               label="Number of Questions"
               type="number"
-              min={5}
+              min={1}
               max={200}
               value={questionCount}
-              onChange={(e) => setQuestionCount(Number(e.target.value))}
+              onChange={(e) => setQuestionCount(e.target.value)}
             />
           </div>
 
@@ -189,21 +351,21 @@ export function AdminContestsPage() {
               type="number"
               min={0}
               value={entryFee}
-              onChange={(e) => setEntryFee(Number(e.target.value))}
+              onChange={(e) => setEntryFee(e.target.value)}
             />
             <Input
               label="Winning Prize / Student (₹)"
               type="number"
               min={0}
               value={prizePerStudent}
-              onChange={(e) => setPrizePerStudent(Number(e.target.value))}
+              onChange={(e) => setPrizePerStudent(e.target.value)}
             />
             <Input
               label="Max Participants"
               type="number"
-              min={2}
+              min={1}
               value={maxParticipants}
-              onChange={(e) => setMaxParticipants(Number(e.target.value))}
+              onChange={(e) => setMaxParticipants(e.target.value)}
               disabled={type !== 'mega'}
             />
           </div>
@@ -222,8 +384,18 @@ export function AdminContestsPage() {
           </div>
 
           <div className="grid-2" style={{ gap: 12 }}>
-            <Input label="Start Date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            <Input label="End Date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <DatePicker
+              label="Start Date"
+              value={startDate}
+              onChange={setStartDate}
+              align="left"
+            />
+            <DatePicker
+              label="End Date"
+              value={endDate}
+              onChange={setEndDate}
+              align="right"
+            />
           </div>
 
           <div>

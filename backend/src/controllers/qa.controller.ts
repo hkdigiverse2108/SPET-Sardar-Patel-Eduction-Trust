@@ -19,9 +19,48 @@ export async function startQaAttempt(req: AuthenticatedRequest, res: Response) {
       qFilter.subject = { $in: contest.subjects };
     }
 
-    const questions = await QuestionModel.find(qFilter).limit(contest.questionCount).lean();
+    let questions = await QuestionModel.find({ isDeleted: false, contestId: contest._id })
+      .limit(contest.questionCount)
+      .lean();
+    if (questions.length === 0) {
+      questions = await QuestionModel.find(qFilter).limit(contest.questionCount).lean();
+    }
+    if (questions.length === 0) {
+      questions = await QuestionModel.find({ isDeleted: false, categoryCode: contest.categoryCode })
+        .limit(contest.questionCount)
+        .lean();
+    }
+    if (questions.length === 0) {
+      questions = await QuestionModel.find({ isDeleted: false }).limit(contest.questionCount).lean();
+    }
 
     const userId = new mongoose.Types.ObjectId(req.user!.userId);
+    const completedAttempt = await QaAttemptModel.findOne({
+      contestId: contest._id,
+      userId,
+      isDeleted: false,
+      status: CONTEST_STATUS.COMPLETED,
+    });
+    if (completedAttempt && !isPractice) {
+      return sendError(
+        res,
+        400,
+        'You have already attempted this contest. Multiple attempts are not allowed.'
+      );
+    }
+
+    if (!contest.isLifetime && contest.type !== 'on_the_spot' && contest.endDate) {
+      const endMs = new Date(contest.endDate).getTime();
+      const tenMinutesMs = 10 * 60 * 1000;
+      if (!Number.isNaN(endMs) && Date.now() > endMs + tenMinutesMs) {
+        return sendError(
+          res,
+          400,
+          'You missed the contest! The contest window has ended.'
+        );
+      }
+    }
+
     const attemptCount = await QaAttemptModel.countDocuments({
       contestId: contest._id,
       userId,
@@ -369,5 +408,38 @@ export async function getMistakeMapReport(req: AuthenticatedRequest, res: Respon
     return sendSuccess(res, 200, 'Mistake map report fetched', payload);
   } catch (error: any) {
     return sendError(res, 500, 'Failed to fetch mistake map report.', error.message);
+  }
+}
+
+export async function listMyQaAttempts(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = new mongoose.Types.ObjectId(req.user!.userId);
+    const attempts = await QaAttemptModel.find({
+      userId,
+      isDeleted: false,
+      status: CONTEST_STATUS.COMPLETED,
+    })
+      .populate('contestId')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const allQIds = Array.from(
+      new Set(attempts.flatMap((a) => (a.answers || []).map((ans) => String(ans.questionId))))
+    ).map((id) => new mongoose.Types.ObjectId(id));
+
+    const questionDocs =
+      allQIds.length > 0 ? await QuestionModel.find({ _id: { $in: allQIds } }).lean() : [];
+    const qMap = new Map(questionDocs.map((q) => [String(q._id), q]));
+
+    const items = attempts.map((qa) => ({
+      ...qa,
+      questions: (qa.answers || [])
+        .map((ans) => qMap.get(String(ans.questionId)))
+        .filter(Boolean),
+    }));
+
+    return sendSuccess(res, 200, 'My exam attempts fetched', items);
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to fetch exam attempts.', error.message);
   }
 }

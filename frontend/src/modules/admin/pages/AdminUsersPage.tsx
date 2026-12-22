@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { ConfirmDialog } from '@/common/components/ConfirmDialog';
+import { useToast } from '@/context/ToastContext';
 import { SearchInput } from '@/common/components/SearchInput';
 import { Select } from '@/common/components/Select';
 import { DataTable, type DataTableColumn } from '@/common/components/DataTable';
@@ -10,7 +13,9 @@ import { useDebounce } from '@/common/hooks/useDebounce';
 import type { StudentRecord } from '@/common/types/domain.types';
 
 export function AdminUsersPage() {
-  const { students, categories } = useAppData();
+  const { students, categories, deleteStudent } = useAppData();
+  const { showToast } = useToast();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
   const [orgFilter, setOrgFilter] = useState('ALL');
@@ -90,6 +95,31 @@ export function AdminUsersPage() {
         </span>
       ),
     },
+    {
+      key: 'actions',
+      header: 'Action',
+      render: (row) => (
+        <button
+          type="button"
+          title="Remove Student"
+          onClick={() => setDeleteId(row.id)}
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            border: '1px solid var(--border-color)',
+            background: '#fef2f2',
+            color: '#dc2626',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <Trash2 size={14} />
+        </button>
+      ),
+    },
   ];
 
   return (
@@ -141,6 +171,22 @@ export function AdminUsersPage() {
 
       <DataTable columns={columns} data={paged} keyExtractor={(r) => r.id} />
       <Pagination page={page} totalPages={totalPages} totalItems={filtered.length} onPageChange={setPage} />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={() => {
+          if (deleteId) {
+            deleteStudent(deleteId);
+            showToast('Student removed from database.', 'success');
+          }
+          setDeleteId(null);
+        }}
+        title="Remove Student"
+        message="Are you sure you want to remove this student? They will no longer appear in active students or billing."
+        confirmLabel="Remove"
+        variant="danger"
+      />
     </div>
   );
 }

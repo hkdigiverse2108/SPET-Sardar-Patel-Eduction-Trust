@@ -69,6 +69,44 @@ export async function addLecture(req: Request, res: Response) {
   }
 }
 
+export async function updateLecture(req: Request, res: Response) {
+  try {
+    const { courseId, lectureId } = req.params;
+    const { title, durationMinutes, videoUrl, description } = req.body;
+    const course = await CourseModel.findById(courseId);
+    if (!course) return sendError(res, 404, 'Course not found');
+
+    const lecture = course.lectures.find((l) => l._id?.toString() === lectureId);
+    if (!lecture) return sendError(res, 404, 'Lecture not found');
+
+    if (title !== undefined) lecture.title = title;
+    if (durationMinutes !== undefined) lecture.durationMinutes = Number(durationMinutes) || 30;
+    if (videoUrl !== undefined) lecture.videoUrl = videoUrl;
+    if (description !== undefined) lecture.description = description;
+
+    await course.save();
+    await delCacheByPattern('courses:*');
+    return sendSuccess(res, 200, 'Lecture updated', course);
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to update lecture.', error.message);
+  }
+}
+
+export async function deleteLecture(req: Request, res: Response) {
+  try {
+    const { courseId, lectureId } = req.params;
+    const course = await CourseModel.findById(courseId);
+    if (!course) return sendError(res, 404, 'Course not found');
+
+    course.lectures = course.lectures.filter((l) => l._id?.toString() !== lectureId);
+    await course.save();
+    await delCacheByPattern('courses:*');
+    return sendSuccess(res, 200, 'Lecture deleted', course);
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to delete lecture.', error.message);
+  }
+}
+
 export async function toggleLectureComplete(req: AuthenticatedRequest, res: Response) {
   try {
     const { courseId, lectureId } = req.params;

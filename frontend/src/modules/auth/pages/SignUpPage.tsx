@@ -1,245 +1,307 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Copy, MailCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Gift,
+  Mail,
+  MapPin,
+  Smartphone,
+  User,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/context/ToastContext';
-import { Input } from '@/common/components/Input';
-import { Button } from '@/common/components/Button';
 import { isRequired, isValidEmail, isValidIndianMobile } from '@/common/utils/validation.utils';
 
+const EXAM_CATEGORY_OPTIONS = [
+  { id: 'UPSC', label: 'UPSC Civil Services', codes: ['UPSC'] },
+  { id: 'GPSC', label: 'GPSC Class 1-2 & DySO', codes: ['GPSC'] },
+  { id: 'COMBINED', label: 'UPSC + GPSC Combined', codes: ['UPSC', 'GPSC'] },
+  { id: 'OTHER', label: 'Other State PSC / SSC', codes: ['OTHER'] },
+] as const;
+
 export function SignUpPage() {
-  const { signUpStudent } = useAuth();
-  const { categories, registerStudentRecord } = useAppData();
+  const { signUp } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const activeCategories = categories.filter((c) => c.isActive);
-
-  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [city, setCity] = useState('');
   const [email, setEmail] = useState('');
   const [organization, setOrganization] = useState('');
-  const [selectedCats, setSelectedCats] = useState<string[]>(['UPSC']);
+  const [selectedOptions, setSelectedOptions] = useState<string[]>(['UPSC']);
   const [referralCode, setReferralCode] = useState('');
+
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [generatedOtr, setGeneratedOtr] = useState<{ otrNumber: string; email: string } | null>(null);
-
-  const toggleCategory = (code: string) => {
-    setSelectedCats((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+  const toggleCategoryOption = (id: string) => {
+    setSelectedOptions((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
     const nextErrors: Record<string, string> = {};
 
-    if (!isRequired(name)) nextErrors.name = 'Full name is required.';
-    if (!isValidIndianMobile(mobile)) nextErrors.mobile = 'Enter a valid 10-digit mobile number.';
-    if (!isRequired(city)) nextErrors.city = 'City is required.';
-    if (!isValidEmail(email)) nextErrors.email = 'Enter a valid email address.';
-    if (!isRequired(organization)) nextErrors.organization = 'Organization name is required.';
-    if (selectedCats.length === 0) nextErrors.categories = 'Select at least one exam category.';
+    if (!isRequired(fullName) || !/^[A-Za-z][A-Za-z .'-]{1,79}$/.test(fullName.trim())) {
+      nextErrors.fullName = 'Enter your full name using letters only.';
+    }
+    if (!isValidIndianMobile(mobile)) {
+      nextErrors.mobile = 'Enter a valid 10-digit mobile number.';
+    }
+    if (!isRequired(city) || city.trim().length < 2) {
+      nextErrors.city = 'City is required.';
+    }
+    if (!isValidEmail(email)) {
+      nextErrors.email = 'Enter a valid email address. Your OTR will be emailed there.';
+    }
+    if (!isRequired(organization) || organization.trim().length < 2) {
+      nextErrors.organization = 'Please enter your organization or Self Study.';
+    }
+    if (selectedOptions.length === 0) {
+      nextErrors.categories = 'Select at least one exam category.';
+    }
+    if (referralCode.trim() && !/^[A-Za-z0-9-]{4,20}$/.test(referralCode.trim())) {
+      nextErrors.referralCode = 'Referral code should look like SPET-AARAV26.';
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const categoryCodes = Array.from(
+      new Set(
+        selectedOptions.flatMap(
+          (id) => EXAM_CATEGORY_OPTIONS.find((opt) => opt.id === id)?.codes ?? []
+        )
+      )
+    );
+
     setLoading(true);
     try {
-      const res = await signUpStudent({
-        name,
-        mobile,
-        city,
-        email,
-        organization,
-        categories: selectedCats,
-        referralCode: referralCode.trim() || undefined,
-      });
-
-      registerStudentRecord({
-        name,
+      await signUp({
+        name: fullName.trim(),
+        mobile: mobile.trim(),
+        city: city.trim(),
         email: email.trim().toLowerCase(),
-        mobile,
-        city,
-        organization,
-        otrNumber: res.otrNumber,
-        categories: selectedCats,
+        organization: organization.trim(),
+        categories: categoryCodes,
+        referralCode: referralCode.trim().toUpperCase() || undefined,
       });
 
-      setGeneratedOtr({ otrNumber: res.otrNumber, email: res.user.email });
-      showToast('OTR Generated & Sent to your Registered Email!', 'success');
+      showToast(
+        'OTR ID and verification link sent to your email! Please verify your email before signing in.',
+        'success'
+      );
+      navigate('/login');
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  if (generatedOtr) {
-    return (
-      <div className="card" style={{ padding: 30, textAlign: 'center' }}>
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: '50%',
-            background: 'var(--success-soft)',
-            color: 'var(--success)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 14px',
-          }}
-        >
-          <MailCheck size={28} />
-        </div>
-        <h2 style={{ fontSize: 22, fontWeight: 800 }}>Registration Successful!</h2>
-        <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 6 }}>
-          Your permanent One-Time Registration (OTR) number has been sent to{' '}
-          <strong>{generatedOtr.email}</strong>. Use this OTR + Email for all future logins.
-        </p>
-
-        <div
-          style={{
-            margin: '22px 0',
-            padding: '16px 20px',
-            borderRadius: 14,
-            background: 'var(--primary-soft)',
-            border: '1px dashed var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>
-              Your Permanent OTR Number
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '0.04em', marginTop: 2 }}>
-              {generatedOtr.otrNumber}
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              navigator.clipboard.writeText(generatedOtr.otrNumber);
-              showToast('OTR copied to clipboard', 'info');
-            }}
-            leftIcon={<Copy size={14} />}
-          >
-            Copy
-          </Button>
-        </div>
-
-        <Button size="lg" onClick={() => navigate('/student/contests')} style={{ width: '100%' }}>
-          Enter Student Dashboard (Free Access)
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className="card" style={{ padding: 28 }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800 }}>Student OTR Registration</h1>
-        <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 4 }}>
-          Create your One-Time Registration (OTR) for free access to Contests & Courses.
-        </p>
-      </div>
+    <div>
+      <Link
+        to="/login"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 12.5,
+          fontWeight: 600,
+          color: '#6e6a64',
+          marginBottom: 14,
+        }}
+      >
+        <ArrowLeft size={14} />
+        Back to sign in
+      </Link>
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Input
-          label="Full Name"
-          placeholder="e.g. Aarav Mehta"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={errors.name}
-          required
-        />
+      <h1 className="auth-heading">
+        Create your <em>OTR account</em>
+      </h1>
+      <p className="auth-subtitle">
+        Register once for Sardar Patel Education Trust. Your OTR ID and login details will be emailed to you.
+      </p>
 
-        <div className="grid-2" style={{ gap: 12 }}>
-          <Input
-            label="Mobile Number"
-            placeholder="10-digit mobile"
-            value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
-            error={errors.mobile}
-            required
-          />
-          <Input
-            label="City"
-            placeholder="e.g. Ahmedabad"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            error={errors.city}
-            required
-          />
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <div className="auth-field">
+          <label className="auth-label" htmlFor="signup-name">
+            Full Name <span style={{ color: 'var(--danger)' }}>*</span>
+          </label>
+          <div className={`auth-input-wrap${errors.fullName ? ' is-invalid' : ''}`}>
+            <User size={16} className="auth-input-icon" />
+            <input
+              id="signup-name"
+              type="text"
+              className="auth-input"
+              placeholder="e.g. Aarav Mehta"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </div>
+          {errors.fullName && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.fullName}</span>
+          )}
         </div>
 
-        <Input
-          label="Email Address"
-          type="email"
-          placeholder="Your OTR will be emailed here"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={errors.email}
-          required
-        />
+        <div className="auth-row-2">
+          <div className="auth-field">
+            <label className="auth-label" htmlFor="signup-mobile">
+              Mobile Number <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <div className={`auth-input-wrap${errors.mobile ? ' is-invalid' : ''}`}>
+              <Smartphone size={16} className="auth-input-icon" />
+              <input
+                id="signup-mobile"
+                type="tel"
+                maxLength={10}
+                className="auth-input"
+                placeholder="10-digit mobile"
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
+              />
+            </div>
+            {errors.mobile && (
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.mobile}</span>
+            )}
+          </div>
 
-        <Input
-          label="Which organization do you belong to?"
-          placeholder="e.g. Sardar Patel Education Trust / Self Study"
-          value={organization}
-          onChange={(e) => setOrganization(e.target.value)}
-          error={errors.organization}
-          required
-        />
+          <div className="auth-field">
+            <label className="auth-label" htmlFor="signup-city">
+              City <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <div className={`auth-input-wrap${errors.city ? ' is-invalid' : ''}`}>
+              <MapPin size={16} className="auth-input-icon" />
+              <input
+                id="signup-city"
+                type="text"
+                className="auth-input"
+                placeholder="e.g. Ahmedabad"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+            {errors.city && (
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.city}</span>
+            )}
+          </div>
+        </div>
 
-        <div className="form-field">
-          <span className="form-label">
+        <div className="auth-field">
+          <label className="auth-label" htmlFor="signup-email">
+            Email Address <span style={{ color: 'var(--danger)' }}>*</span>
+          </label>
+          <div className={`auth-input-wrap${errors.email ? ' is-invalid' : ''}`}>
+            <Mail size={16} className="auth-input-icon" />
+            <input
+              id="signup-email"
+              type="email"
+              className="auth-input"
+              placeholder="Your OTR will be emailed here"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          {errors.email && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.email}</span>
+          )}
+        </div>
+
+        <div className="auth-field">
+          <label className="auth-label" htmlFor="signup-org">
+            Which organization do you belong to? <span style={{ color: 'var(--danger)' }}>*</span>
+          </label>
+          <div className={`auth-input-wrap${errors.organization ? ' is-invalid' : ''}`}>
+            <Building2 size={16} className="auth-input-icon" />
+            <input
+              id="signup-org"
+              type="text"
+              className="auth-input"
+              placeholder="e.g. Sardar Patel Education Trust / Self Study"
+              value={organization}
+              onChange={(e) => setOrganization(e.target.value)}
+            />
+          </div>
+          {errors.organization && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.organization}</span>
+          )}
+        </div>
+
+        <div className="auth-field">
+          <label className="auth-label">
             Exam Category (Select one or multiple) <span style={{ color: 'var(--danger)' }}>*</span>
-          </span>
+          </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {activeCategories.map((cat) => {
-              const selected = selectedCats.includes(cat.code);
+            {EXAM_CATEGORY_OPTIONS.map((opt) => {
+              const active = selectedOptions.includes(opt.id);
               return (
                 <button
-                  key={cat.id}
+                  key={opt.id}
                   type="button"
-                  onClick={() => toggleCategory(cat.code)}
-                  className={selected ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                  onClick={() => toggleCategoryOption(opt.id)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 14px',
+                    borderRadius: 10,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: active ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
+                    background: active ? 'var(--primary)' : 'var(--bg-surface)',
+                    color: active ? '#ffffff' : 'var(--text-primary)',
+                  }}
                 >
-                  {selected && <CheckCircle2 size={14} />}
-                  {cat.name}
+                  <span>{opt.label}</span>
                 </button>
               );
             })}
           </div>
-          {errors.categories && <span className="form-error">{errors.categories}</span>}
+          {errors.categories && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.categories}</span>
+          )}
         </div>
 
-        <Input
-          label="Referral Code (Optional)"
-          placeholder="e.g. SPET-AARAV26"
-          value={referralCode}
-          onChange={(e) => setReferralCode(e.target.value)}
-        />
+        <div className="auth-field">
+          <label className="auth-label" htmlFor="signup-ref">
+            Referral Code (Optional)
+          </label>
+          <div className={`auth-input-wrap${errors.referralCode ? ' is-invalid' : ''}`}>
+            <Gift size={16} className="auth-input-icon" />
+            <input
+              id="signup-ref"
+              type="text"
+              className="auth-input"
+              placeholder="e.g. SPET-AARAV26"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+            />
+          </div>
+          {errors.referralCode && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{errors.referralCode}</span>
+          )}
+        </div>
 
-        <Button type="submit" size="lg" loading={loading} style={{ marginTop: 6 }}>
-          Complete Sign Up & Generate OTR
-        </Button>
+        <button type="submit" className="auth-btn-primary" style={{ marginTop: 6 }} disabled={loading}>
+          <span>{loading ? 'Sending OTR Email...' : 'Register & Send OTR to Email'}</span>
+          <ArrowRight size={16} />
+        </button>
+
+        {submitError && (
+          <div className="auth-alert auth-alert--error" style={{ marginTop: 8 }}>
+            {submitError}
+          </div>
+        )}
       </form>
-
-      <div style={{ textAlign: 'center', marginTop: 16, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-        Already have an OTR?{' '}
-        <Link to="/student/login" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-          Sign In with OTR
-        </Link>
-      </div>
     </div>
   );
 }

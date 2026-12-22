@@ -5,7 +5,6 @@ import { tokenStorage } from '@/common/storage/tokenStorage';
 import type {
   AuthUser,
   LoginRequest,
-  OtrLoginRequest,
   SignUpRequest,
   SignUpResponse,
 } from '@/common/types/auth.types';
@@ -14,9 +13,8 @@ import type { AdminModuleKey } from '@/common/types/common.types';
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  loginAdmin: (payload: LoginRequest) => Promise<AuthUser>;
-  loginStudentOtr: (payload: OtrLoginRequest) => Promise<AuthUser>;
-  signUpStudent: (payload: SignUpRequest) => Promise<SignUpResponse>;
+  login: (payload: LoginRequest) => Promise<AuthUser>;
+  signUp: (payload: SignUpRequest) => Promise<SignUpResponse>;
   logout: () => void;
   hasModuleAccess: (moduleKey: AdminModuleKey) => boolean;
 }
@@ -29,6 +27,8 @@ function mapBackendUser(raw: any): AuthUser {
     name: raw.name,
     email: raw.email,
     mobile: raw.mobile,
+    dateOfBirth: raw.dateOfBirth,
+    enrollmentNumber: raw.enrollmentNumber,
     city: raw.city,
     organization: raw.organization,
     otrNumber: raw.otrNumber,
@@ -44,7 +44,7 @@ function mapBackendUser(raw: any): AuthUser {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => tokenStorage.getUser());
 
-  const loginAdmin = useCallback(async (payload: LoginRequest): Promise<AuthUser> => {
+  const login = useCallback(async (payload: LoginRequest): Promise<AuthUser> => {
     const res = await apiClient.post(ENDPOINTS.AUTH.LOGIN, payload);
     const { accessToken, user: rawUser } = res.data.data;
     const authUser = mapBackendUser(rawUser);
@@ -55,30 +55,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authUser;
   }, []);
 
-  const loginStudentOtr = useCallback(async (payload: OtrLoginRequest): Promise<AuthUser> => {
-    const res = await apiClient.post(ENDPOINTS.AUTH.OTR_LOGIN, payload);
-    const { accessToken, user: rawUser } = res.data.data;
-    const authUser = mapBackendUser(rawUser);
-
-    tokenStorage.setAccessToken(accessToken);
-    tokenStorage.setUser(authUser);
-    setUser(authUser);
-    return authUser;
-  }, []);
-
-  const signUpStudent = useCallback(async (payload: SignUpRequest): Promise<SignUpResponse> => {
+  const signUp = useCallback(async (payload: SignUpRequest): Promise<SignUpResponse> => {
     const res = await apiClient.post(ENDPOINTS.AUTH.SIGNUP, payload);
-    const { accessToken, otrNumber, emailSentMessage, user: rawUser } = res.data.data;
-    const authUser = mapBackendUser(rawUser);
+    const { accessToken, otrNumber, emailSentMessage, user: rawUser } = res.data.data || {};
+    const authUser = rawUser ? mapBackendUser(rawUser) : ({ email: payload.email, name: payload.name, role: 'student', id: '' } as AuthUser);
 
-    tokenStorage.setAccessToken(accessToken);
-    tokenStorage.setUser(authUser);
-    setUser(authUser);
+    if (accessToken && rawUser) {
+      tokenStorage.setAccessToken(accessToken);
+      tokenStorage.setUser(authUser);
+      setUser(authUser);
+    }
 
     return {
       user: authUser,
-      otrNumber,
-      emailSentMessage,
+      otrNumber: otrNumber || '',
+      emailSentMessage: emailSentMessage || 'Verification email sent!',
     };
   }, []);
 
@@ -104,9 +95,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated: Boolean(user),
-        loginAdmin,
-        loginStudentOtr,
-        signUpStudent,
+        login,
+        signUp,
         logout,
         hasModuleAccess,
       }}

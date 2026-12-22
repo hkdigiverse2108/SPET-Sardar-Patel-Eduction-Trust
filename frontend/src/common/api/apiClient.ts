@@ -35,7 +35,7 @@ apiClient.interceptors.response.use(
         path !== '/student/login' &&
         path !== '/student/signup'
       ) {
-        window.location.assign(path.startsWith('/student') ? '/student/login' : '/login');
+        window.location.assign('/login');
       }
     }
 

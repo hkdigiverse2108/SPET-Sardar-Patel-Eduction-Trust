@@ -9,15 +9,17 @@ import { useAuth } from '@/context/AuthContext';
 const LoginPage = lazy(() =>
   import('@/modules/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
-const StudentLoginPage = lazy(() =>
-  import('@/modules/auth/pages/StudentLoginPage').then((m) => ({ default: m.StudentLoginPage }))
-);
 const SignUpPage = lazy(() =>
   import('@/modules/auth/pages/SignUpPage').then((m) => ({ default: m.SignUpPage }))
 );
 
 const AdminDashboardPage = lazy(() =>
   import('@/modules/admin/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const AdminLiveMonitoringPage = lazy(() =>
+  import('@/modules/admin/pages/AdminLiveMonitoringPage').then((m) => ({
+    default: m.AdminLiveMonitoringPage,
+  }))
 );
 const AdminUsersPage = lazy(() =>
   import('@/modules/admin/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage }))
@@ -44,6 +46,9 @@ const AdminSubAdminsPage = lazy(() =>
 const StudentContestsPage = lazy(() =>
   import('@/modules/student/pages/StudentContestsPage').then((m) => ({ default: m.StudentContestsPage }))
 );
+const MyContestsPage = lazy(() =>
+  import('@/modules/student/pages/MyContestsPage').then((m) => ({ default: m.MyContestsPage }))
+);
 const ExamInstructionPage = lazy(() =>
   import('@/modules/student/pages/ExamInstructionPage').then((m) => ({ default: m.ExamInstructionPage }))
 );
@@ -68,6 +73,16 @@ const MistakeMapReportPage = lazy(() =>
 const StudentCoursesPage = lazy(() =>
   import('@/modules/student/pages/StudentCoursesPage').then((m) => ({ default: m.StudentCoursesPage }))
 );
+const StudentReportsIndexPage = lazy(() =>
+  import('@/modules/student/pages/StudentReportsIndexPage').then((m) => ({
+    default: m.StudentReportsIndexPage,
+  }))
+);
+const StudentReportsLayout = lazy(() =>
+  import('@/modules/student/components/StudentReportsLayout').then((m) => ({
+    default: m.StudentReportsLayout,
+  }))
+);
 const NotFoundPage = lazy(() =>
   import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -91,9 +106,9 @@ export function AppRoutes() {
 
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/student/login" element={<StudentLoginPage />} />
-          <Route path="/student/signup" element={<SignUpPage />} />
-          <Route path="/signup" element={<Navigate to="/student/signup" replace />} />
+          <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/student/login" element={<Navigate to="/login" replace />} />
+          <Route path="/student/signup" element={<Navigate to="/signup" replace />} />
         </Route>
 
         <Route
@@ -110,6 +125,14 @@ export function AppRoutes() {
             element={
               <ProtectedRoute allowedPortal="admin" requiredModule="dashboard">
                 <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="live-monitoring"
+            element={
+              <ProtectedRoute allowedPortal="admin" requiredModule="dashboard">
+                <AdminLiveMonitoringPage />
               </ProtectedRoute>
             }
           />
@@ -181,15 +204,39 @@ export function AppRoutes() {
         >
           <Route index element={<Navigate to="/student/contests" replace />} />
           <Route path="contests" element={<StudentContestsPage />} />
-          <Route path="exam/:contestId/instructions" element={<ExamInstructionPage />} />
-          <Route path="exam/:contestId/live" element={<ExamQuestionPage />} />
-          <Route path="reports/overview" element={<OverviewReportPage />} />
-          <Route path="reports/summary" element={<SummaryReportPage />} />
-          <Route path="reports/competitor" element={<CompetitorAnalysisPage />} />
-          <Route path="reports/solutions" element={<SolutionScreenPage />} />
-          <Route path="reports/mistake-map" element={<MistakeMapReportPage />} />
+          <Route path="my-contests" element={<MyContestsPage />} />
+          <Route path="reports" element={<StudentReportsIndexPage />} />
+          <Route path="reports" element={<StudentReportsLayout />}>
+            <Route path="overview" element={<OverviewReportPage />} />
+            <Route path="summary" element={<SummaryReportPage />} />
+            <Route path="competitor" element={<CompetitorAnalysisPage />} />
+            <Route path="solutions" element={<SolutionScreenPage />} />
+            <Route path="mistake-map" element={<MistakeMapReportPage />} />
+          </Route>
           <Route path="courses" element={<StudentCoursesPage />} />
         </Route>
+
+        {/* Full-screen locked exam routes (no sidebar navigation during active test) */}
+        <Route
+          path="/student/exam/:contestId/instructions"
+          element={
+            <ProtectedRoute allowedPortal="student">
+              <div style={{ minHeight: '100vh', background: 'var(--bg-body)', padding: '24px 20px' }}>
+                <ExamInstructionPage />
+              </div>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/exam/:contestId/live"
+          element={
+            <ProtectedRoute allowedPortal="student">
+              <div style={{ minHeight: '100vh', background: 'var(--bg-body)', padding: '20px' }}>
+                <ExamQuestionPage />
+              </div>
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

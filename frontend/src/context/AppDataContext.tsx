@@ -37,6 +37,7 @@ interface AppDataContextValue {
 
   questions: QuestionItem[];
   addQuestion: (q: Omit<QuestionItem, 'id' | 'createdAt'>) => void;
+  updateQuestion: (id: string, q: Omit<QuestionItem, 'id' | 'createdAt'>) => void;
   deleteQuestion: (id: string) => void;
 
   contests: ContestItem[];
@@ -55,14 +56,28 @@ interface AppDataContextValue {
     courseId: string,
     lecture: { title: string; durationMinutes: number; videoUrl: string; description: string }
   ) => void;
+  updateLectureInCourse: (
+    courseId: string,
+    lectureId: string,
+    lecture: { title: string; durationMinutes: number; videoUrl: string; description: string }
+  ) => void;
+  deleteLectureFromCourse: (courseId: string, lectureId: string) => void;
   toggleLectureComplete: (courseId: string, lectureId: string) => void;
 
   students: StudentRecord[];
   registerStudentRecord: (
     stu: Omit<StudentRecord, 'id' | 'testsParticipated' | 'lecturesCompleted' | 'joinedAt' | 'status'>
   ) => void;
+  deleteStudent: (id: string) => void;
 
   subAdmins: SubAdminRecord[];
+  addSubAdmin: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    roleTitle: string;
+    allowedModules: AdminModuleKey[];
+  }) => Promise<void>;
   updateSubAdminModules: (id: string, modules: AdminModuleKey[]) => void;
 
   billingHistory: MonthlyBillingRecord[];
@@ -71,7 +86,7 @@ interface AppDataContextValue {
 
 const AppDataContext = createContext<AppDataContextValue | undefined>(undefined);
 
-function mapBackendQuestion(q: any): QuestionItem {
+export function mapBackendQuestion(q: any): QuestionItem {
   const eng = q.englishQuestion || {};
   const hin = q.hindiQuestion || {};
   const guj = q.gujaratiQuestion || {};
@@ -83,33 +98,153 @@ function mapBackendQuestion(q: any): QuestionItem {
 
   return {
     id: q._id || q.id,
+    contestId: q.contestId ? String(q.contestId) : undefined,
     categoryCode: q.categoryCode || 'UPSC',
+    categoryType: q.categoryType || 'concept',
     subject: q.subject || 'General',
     subTopic: q.subTopic || 'General',
     format,
+    questionType: q.questionType || format,
+    imageUrl: eng.imageUrl || q.imageUrl || '',
     titleEn: eng.title || '',
     titleHi: hin.title,
     titleGu: guj.title,
+    lastQuestionEn: eng.lastQuestion || '',
+    lastQuestionHi: hin.lastQuestion || '',
+    lastQuestionGu: guj.lastQuestion || '',
     statements: (eng.statements || []).map((s: any, idx: number) => ({
       id: s.id || `s${idx + 1}`,
       label: s.label || `Statement ${idx + 1}`,
       textEn: s.text || '',
       textHi: hin.statements?.[idx]?.text,
       textGu: guj.statements?.[idx]?.text,
+      imageUrl: s.imageUrl || '',
     })),
+    pairColumns: eng.pairColumns || [],
+    pairRows: eng.pairRows || [],
+    pairColumnsHi: hin.pairColumns || [],
+    pairRowsHi: hin.pairRows || [],
+    pairColumnsGu: guj.pairColumns || [],
+    pairRowsGu: guj.pairRows || [],
     options: (eng.options || []).map((o: any, idx: number) => ({
       key: o.key,
       textEn: o.text || '',
       textHi: hin.options?.[idx]?.text,
       textGu: guj.options?.[idx]?.text,
+      imageUrl: o.imageUrl || '',
     })),
     correctOption: eng.answer || 'A',
     solutionEn: eng.solution || '',
     solutionHi: hin.solution,
     solutionGu: guj.solution,
+    solutionImageUrl: eng.solutionImageUrl || '',
     marks: q.marks ?? 2,
     negativeMarks: q.negativeMarks ?? 0.66,
     createdAt: (q.createdAt || '').slice(0, 10),
+  };
+}
+
+function mapBackendQaTypeToConfidence(type: string): ExamAttemptResult['attempts'][string]['confidenceTag'] {
+  switch (type) {
+    case '100%Sure':
+      return '100_sure';
+    case 'logicPlay':
+      return 'logic_play';
+    case 'intuitionHit':
+      return 'intuition';
+    case 'blindFire':
+      return 'blind_fire';
+    case 'fearDriverSkip':
+      return 'fear_driver_skip';
+    case 'skip':
+      return 'skip';
+    default:
+      return null;
+  }
+}
+
+function mapBackendWhyFalseToMistake(whyFalse: string | null | undefined): MistakeReasonId | undefined {
+  switch (whyFalse) {
+    case 'sillyMistake':
+      return 'silly_mistake';
+    case 'conceptMistake':
+      return 'concept_mistake';
+    case 'revisionLacking':
+      return 'revision_lacking';
+    case 'outOfMaterial':
+      return 'out_of_material';
+    case 'currentAffairNotRead':
+      return 'current_affair_not_read';
+    default:
+      return undefined;
+  }
+}
+
+function mapFrontendMistakeToWhyFalse(reason: MistakeReasonId): string {
+  switch (reason) {
+    case 'silly_mistake':
+      return 'sillyMistake';
+    case 'concept_mistake':
+      return 'conceptMistake';
+    case 'revision_lacking':
+      return 'revisionLacking';
+    case 'out_of_material':
+      return 'outOfMaterial';
+    case 'current_affair_not_read':
+      return 'currentAffairNotRead';
+  }
+}
+
+function mapBackendAttemptToResult(qa: any): ExamAttemptResult {
+  const contestObj = typeof qa.contestId === 'object' && qa.contestId ? qa.contestId : {};
+  const contestId = contestObj._id || String(qa.contestId || '');
+  const mappedQuestions: QuestionItem[] = (qa.questions || []).map(mapBackendQuestion);
+
+  const attemptsMap: ExamAttemptResult['attempts'] = {};
+  (qa.answers || []).forEach((ans: any) => {
+    const qId = String(ans.questionId);
+    const eliminated: ('A' | 'B' | 'C' | 'D')[] = [];
+    if (ans.eliminateOptionA) eliminated.push('A');
+    if (ans.eliminateOptionB) eliminated.push('B');
+    if (ans.eliminateOptionC) eliminated.push('C');
+    if (ans.eliminateOptionD) eliminated.push('D');
+
+    attemptsMap[qId] = {
+      questionId: qId,
+      selectedOption: ans.answer || null,
+      statementMarks: ans.statementMarks || {},
+      eliminatedOptions: eliminated,
+      confidenceTag: mapBackendQaTypeToConfidence(ans.type),
+      timeSpentSeconds: ans.timeSpentSeconds ?? 0,
+      mistakeReason: mapBackendWhyFalseToMistake(ans.whyFalse),
+    };
+  });
+
+  const correctCount = qa.totalRightAnswer ?? 0;
+  const incorrectCount = qa.totalWrongAnswer ?? 0;
+  const skippedCount = qa.totalSkippedAnswer ?? 0;
+  const attempted = correctCount + incorrectCount;
+  const accuracyPercent = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
+
+  return {
+    id: String(qa._id),
+    contestId,
+    contestTitle: contestObj.title || 'Mock Contest',
+    categoryCode: qa.categoryCode || contestObj.categoryCode || 'UPSC',
+    isMixedSubject: Boolean(qa.isMixedSubject),
+    submittedAt: qa.updatedAt || qa.createdAt || new Date().toISOString(),
+    totalQuestions: mappedQuestions.length || (qa.answers || []).length,
+    correctCount,
+    incorrectCount,
+    skippedCount,
+    score: Number((qa.totalPoints ?? 0).toFixed(2)),
+    maxScore: qa.maxPoints ?? 0,
+    accuracyPercent,
+    rank: qa.rank ?? 1,
+    totalParticipants: Math.max(contestObj.currentParticipants ?? 1, 1),
+    totalTimeSeconds: qa.totalTimeSeconds ?? 0,
+    attempts: attemptsMap,
+    questions: mappedQuestions,
   };
 }
 
@@ -232,7 +367,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           );
         }
 
-        if (user.role !== 'student') {
+        if (user.role === 'student') {
+          try {
+            const myAttemptsRes = await apiClient.get('/qa/my-attempts');
+            if (Array.isArray(myAttemptsRes.data?.data)) {
+              const mappedResults = myAttemptsRes.data.data.map(mapBackendAttemptToResult);
+              setExamResults(mappedResults);
+              if (mappedResults[0]) {
+                setActiveResultId(mappedResults[0].id);
+              }
+            }
+          } catch {
+            // Keep fallback state if endpoint unreachable
+          }
+        } else {
           const [stuRes, qRes, subAdmRes, finRes] = await Promise.allSettled([
             apiClient.get('/admin/students'),
             apiClient.get('/admin/questions'),
@@ -342,25 +490,75 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       });
   };
 
-  const addQuestion = (q: Omit<QuestionItem, 'id' | 'createdAt'>) => {
-    const payload = {
-      categoryCode: q.categoryCode,
-      subject: q.subject,
-      subTopic: q.subTopic,
-      questionType: q.format === 'direct' ? 'normal' : q.format,
-      marks: q.marks,
-      negativeMarks: q.negativeMarks,
-      englishQuestion: {
-        title: q.titleEn,
-        statements: q.statements.map((s) => ({ id: s.id, label: s.label, text: s.textEn })),
-        options: q.options.map((o) => ({ key: o.key, text: o.textEn })),
-        answer: q.correctOption,
-        solution: q.solutionEn,
-      },
-      hindiQuestion: q.titleHi ? { title: q.titleHi, solution: q.solutionHi } : undefined,
-      gujaratiQuestion: q.titleGu ? { title: q.titleGu, solution: q.solutionGu } : undefined,
-    };
+  const buildQuestionPayload = (q: Omit<QuestionItem, 'id' | 'createdAt'>) => ({
+    contestId: q.contestId || null,
+    categoryCode: q.categoryCode,
+    categoryType: q.categoryType || 'concept',
+    subject: q.subject,
+    subTopic: q.subTopic,
+    questionType: q.questionType || (q.format === 'direct' ? 'normal' : q.format),
+    imageUrl: q.imageUrl || undefined,
+    marks: q.marks,
+    negativeMarks: q.negativeMarks,
+    englishQuestion: {
+      title: q.titleEn,
+      imageUrl: q.imageUrl || '',
+      lastQuestion: q.lastQuestionEn || '',
+      statements: q.statements.map((s) => ({
+        id: s.id,
+        label: s.label,
+        text: s.textEn,
+        imageUrl: s.imageUrl || '',
+      })),
+      pairColumns: q.pairColumns || [],
+      pairRows: q.pairRows || [],
+      options: q.options.map((o) => ({
+        key: o.key,
+        text: o.textEn,
+        imageUrl: o.imageUrl || '',
+      })),
+      answer: q.correctOption,
+      solution: q.solutionEn,
+      solutionImageUrl: q.solutionImageUrl || '',
+    },
+    hindiQuestion:
+      q.titleHi || q.solutionHi || q.options.some((o) => o.textHi) || (q.pairRowsHi && q.pairRowsHi.length > 0)
+        ? {
+            title: q.titleHi || '',
+            lastQuestion: q.lastQuestionHi || '',
+            statements: q.statements.map((s) => ({
+              id: s.id,
+              label: s.label,
+              text: s.textHi || '',
+            })),
+            pairColumns: q.pairColumnsHi || [],
+            pairRows: q.pairRowsHi || [],
+            options: q.options.map((o) => ({ key: o.key, text: o.textHi || '' })),
+            answer: q.correctOption,
+            solution: q.solutionHi || '',
+          }
+        : undefined,
+    gujaratiQuestion:
+      q.titleGu || q.solutionGu || q.options.some((o) => o.textGu) || (q.pairRowsGu && q.pairRowsGu.length > 0)
+        ? {
+            title: q.titleGu || '',
+            lastQuestion: q.lastQuestionGu || '',
+            statements: q.statements.map((s) => ({
+              id: s.id,
+              label: s.label,
+              text: s.textGu || '',
+            })),
+            pairColumns: q.pairColumnsGu || [],
+            pairRows: q.pairRowsGu || [],
+            options: q.options.map((o) => ({ key: o.key, text: o.textGu || '' })),
+            answer: q.correctOption,
+            solution: q.solutionGu || '',
+          }
+        : undefined,
+  });
 
+  const addQuestion = (q: Omit<QuestionItem, 'id' | 'createdAt'>) => {
+    const payload = buildQuestionPayload(q);
     apiClient
       .post('/admin/questions', payload)
       .then((res) => {
@@ -371,6 +569,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           { ...q, id: `q-${Date.now()}`, createdAt: new Date().toISOString().slice(0, 10) },
           ...prev,
         ]);
+      });
+  };
+
+  const updateQuestion = (id: string, q: Omit<QuestionItem, 'id' | 'createdAt'>) => {
+    const payload = buildQuestionPayload(q);
+    apiClient
+      .put(`/admin/questions/${id}`, payload)
+      .then((res) => {
+        const updated = mapBackendQuestion(res.data.data);
+        setQuestions((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      })
+      .catch(() => {
+        setQuestions((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...q, id, createdAt: item.createdAt } : item
+          )
+        );
       });
   };
 
@@ -439,6 +654,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   };
 
   const updateMistakeReason = (resultId: string, questionId: string, reason: MistakeReasonId) => {
+    apiClient
+      .patch('/qa/why-false', {
+        qaId: resultId,
+        questionId,
+        whyFalse: mapFrontendMistakeToWhyFalse(reason),
+      })
+      .catch(() => {});
     setExamResults((prev) =>
       prev.map((res) => {
         if (res.id !== resultId) return res;
@@ -490,6 +712,47 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const updateLectureInCourse = (
+    courseId: string,
+    lectureId: string,
+    lecture: { title: string; durationMinutes: number; videoUrl: string; description: string }
+  ) => {
+    apiClient
+      .put(`/admin/courses/${courseId}/lectures/${lectureId}`, lecture)
+      .catch(() => {});
+    setCourses((prev) =>
+      prev.map((crs) => {
+        if (crs.id !== courseId) return crs;
+        return {
+          ...crs,
+          lectures: crs.lectures.map((lec) =>
+            lec.id === lectureId ? { ...lec, ...lecture } : lec
+          ),
+        };
+      })
+    );
+  };
+
+  const deleteLectureFromCourse = (courseId: string, lectureId: string) => {
+    apiClient
+      .delete(`/admin/courses/${courseId}/lectures/${lectureId}`)
+      .catch(() => {});
+    setCourses((prev) =>
+      prev.map((crs) => {
+        if (crs.id !== courseId) return crs;
+        return {
+          ...crs,
+          lectures: crs.lectures.filter((lec) => lec.id !== lectureId),
+        };
+      })
+    );
+  };
+
+  const deleteStudent = (id: string) => {
+    apiClient.delete(`/admin/students/${id}`).catch(() => {});
+    setStudents((prev) => prev.filter((s) => s.id !== id));
+  };
+
   const toggleLectureComplete = (courseId: string, lectureId: string) => {
     apiClient.post(`/courses/${courseId}/lectures/${lectureId}/complete`).catch(() => {});
     setCourses((prev) =>
@@ -521,6 +784,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
+  const addSubAdmin = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    roleTitle: string;
+    allowedModules: AdminModuleKey[];
+  }) => {
+    const res = await apiClient.post('/admin/sub-admins', payload);
+    const created = res.data?.data;
+    if (created) {
+      setSubAdmins((prev) => [
+        {
+          id: created._id,
+          name: created.name,
+          email: created.email,
+          roleTitle: created.roleTitle || payload.roleTitle || 'Sub-Admin',
+          allowedModules: created.allowedModules || payload.allowedModules,
+          status: created.isActive === false ? 'inactive' : 'active',
+          createdAt: (created.createdAt || new Date().toISOString()).slice(0, 10),
+        },
+        ...prev,
+      ]);
+    }
+  };
+
   const updateSubAdminModules = (id: string, modules: AdminModuleKey[]) => {
     apiClient.patch(`/admin/sub-admins/${id}/permissions`, { allowedModules: modules }).catch(() => {});
     setSubAdmins((prev) =>
@@ -547,6 +835,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         addSubject,
         questions,
         addQuestion,
+        updateQuestion,
         deleteQuestion,
         contests,
         addContest,
@@ -559,10 +848,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         courses,
         addCourse,
         addLectureToCourse,
+        updateLectureInCourse,
+        deleteLectureFromCourse,
         toggleLectureComplete,
         students,
         registerStudentRecord,
+        deleteStudent,
         subAdmins,
+        addSubAdmin,
         updateSubAdminModules,
         billingHistory,
         markInvoiceGenerated,

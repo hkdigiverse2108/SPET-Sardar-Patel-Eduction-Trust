@@ -5,16 +5,20 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/common/components/Badge';
 import { Button } from '@/common/components/Button';
 import { Select } from '@/common/components/Select';
+import { SearchInput } from '@/common/components/SearchInput';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/context/ToastContext';
 import { MISTAKE_REASONS } from '@/common/constants/app.constants';
 import type { MistakeReasonId } from '@/common/types/domain.types';
+import '../student.css';
 
 export function SolutionScreenPage() {
   const { activeResult, updateMistakeReason } = useAppData();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [lang, setLang] = useState<'en' | 'secondary'>('en');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
 
   return (
     <div>
@@ -43,8 +47,56 @@ export function SolutionScreenPage() {
         }
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {activeResult.questions.map((q, idx) => {
+      <div
+        className="card student-animate"
+        style={{
+          marginBottom: 18,
+          display: 'flex',
+          gap: 12,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search questions by keyword or subject..."
+        />
+        <div style={{ minWidth: 165 }}>
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { label: 'All Questions', value: 'ALL' },
+              { label: 'Correct Only', value: 'CORRECT' },
+              { label: 'Incorrect Only', value: 'INCORRECT' },
+              { label: 'Skipped Only', value: 'SKIPPED' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="student-animate student-delay-1" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {activeResult.questions
+          .filter((q) => {
+            const att = activeResult.attempts[q.id];
+            const isSkipped = !att?.selectedOption;
+            const isCorrect = att?.selectedOption === q.correctOption;
+            const isWrong = !isSkipped && !isCorrect;
+            const matchStatus =
+              statusFilter === 'ALL' ||
+              (statusFilter === 'CORRECT' && isCorrect) ||
+              (statusFilter === 'INCORRECT' && isWrong) ||
+              (statusFilter === 'SKIPPED' && isSkipped);
+            const s = search.trim().toLowerCase();
+            const matchSearch =
+              !s ||
+              q.titleEn.toLowerCase().includes(s) ||
+              q.subject.toLowerCase().includes(s) ||
+              q.subTopic.toLowerCase().includes(s);
+            return matchStatus && matchSearch;
+          })
+          .map((q, idx) => {
           const att = activeResult.attempts[q.id];
           const isSkipped = !att?.selectedOption;
           const isCorrect = att?.selectedOption === q.correctOption;

@@ -46,6 +46,30 @@ export async function createQuestion(req: Request, res: Response) {
   }
 }
 
+export async function updateQuestion(req: Request, res: Response) {
+  try {
+    const { imageUrl } = req.body;
+    if (containsBase64Image(imageUrl)) {
+      return sendError(
+        res,
+        400,
+        'Base64 images are not allowed. Upload images via /api/upload?folder=questions.'
+      );
+    }
+
+    const q = await QuestionModel.findByIdAndUpdate(
+      req.params.id,
+      { $set: req.body },
+      { new: true, runValidators: true }
+    );
+    if (!q || q.isDeleted) return sendError(res, 404, 'Question not found');
+    await delCacheByPattern('questions:*');
+    return sendSuccess(res, 200, 'Question updated', q);
+  } catch (error: any) {
+    return sendError(res, 500, 'Failed to update question.', error.message);
+  }
+}
+
 export async function deleteQuestion(req: Request, res: Response) {
   try {
     const q = await QuestionModel.findByIdAndUpdate(
