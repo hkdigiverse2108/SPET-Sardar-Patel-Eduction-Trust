@@ -1,15 +1,13 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-// Load backend/.env first, then fallback to root .env
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+// Load single root .env (used by both backend and frontend)
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const ENV = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   PORT: Number(process.env.PORT) || 4000,
   API_PREFIX: process.env.API_PREFIX || '/api',
-  CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
   JWT_SECRET: process.env.JWT_SECRET || 'spet_hk_digiverse_super_secret_jwt_key_2026',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/spet_education_db',
@@ -25,5 +23,5 @@ export const ENV = {
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
   MAIL_FROM: process.env.MAIL_FROM || 'noreply@spet.edu.in',
-  FRONTEND_URL: process.env.FRONTEND_URL || process.env.CORS_ORIGIN || 'http://localhost:3000',
+  FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
 };

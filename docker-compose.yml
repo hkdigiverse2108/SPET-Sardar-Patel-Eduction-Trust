@@ -27,6 +27,7 @@ services:
     env_file:
       - .env
     environment:
+      PORT: 4000
       MONGO_URI: ${MONGO_DOCKER_URI:-mongodb://mongodb:27017/spet_education_db}
       REDIS_HOST: ${REDIS_DOCKER_HOST:-redis}
       REDIS_PORT: ${REDIS_PORT:-6379}

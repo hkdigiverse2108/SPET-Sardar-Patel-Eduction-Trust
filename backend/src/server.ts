@@ -12,7 +12,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: ENV.CORS_ORIGIN === '*' ? '*' : [ENV.CORS_ORIGIN, 'http://localhost:3000'],
+    origin: true,
     credentials: true,
   })
 );
