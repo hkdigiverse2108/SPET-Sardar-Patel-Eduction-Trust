@@ -164,7 +164,7 @@ export async function studentSignUp(req: Request, res: Response) {
     }
 
     const frontendBaseUrl = (process.env.FRONTEND_URL || req.get('origin') || ENV.FRONTEND_URL).replace(/\/$/, '');
-    const verifyUrl = `${frontendBaseUrl}/verify-email?token=${rawToken}`;
+    const verifyUrl = `${frontendBaseUrl}/login`;
     const emailSent = await sendOtrVerificationEmail({
       to: resolvedEmail,
       name: user.name,

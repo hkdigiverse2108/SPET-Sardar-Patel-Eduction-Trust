@@ -39,15 +39,13 @@ export async function sendOtrVerificationEmail(params: {
   const text = [
     `Hello ${params.name},`,
     '',
-    'Your One-Time Registration with Sardar Patel Education Trust is ready, but it stays locked until you confirm this email address.',
+    'Your One-Time Registration with Sardar Patel Education Trust is ready.',
     '',
     `Your permanent OTR ID is: ${params.otrNumber}`,
-    'Your password is the 10-digit mobile number you entered while registering. Use that mobile number as the password when you sign in. It is not shown again on the website.',
+    'Your password is the 10-digit mobile number you entered while registering. Use that mobile number as the password when you sign in.',
     '',
-    'Confirm that this inbox is yours by opening the verification link below. The link works once and expires in 24 hours.',
+    'Sign in at the SPET portal with your OTR ID (or this email) and your mobile number:',
     verifyUrl,
-    '',
-    'After verification, sign in at the SPET portal with your OTR ID (or this email) and your mobile number.',
     '',
     'If you did not create this account, ignore this message.',
     '',
@@ -91,13 +89,10 @@ export async function sendOtrVerificationEmail(params: {
                   </tr>
                 </table>
                 <p style="margin:18px 0 0;font-size:15px;line-height:1.6;color:#44403c;">
-                  Sign in with this OTR ID (or your email) and your mobile number.
-                </p>
-                <p style="margin:18px 0 0;font-size:15px;line-height:1.6;color:#44403c;">
-                  Open the link below to verify your email:
+                  Sign in with this OTR ID (or your email) and your mobile number:
                 </p>
                 <p style="margin:18px 0 0;">
-                  <a href="${verifyUrl}" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;padding:12px 18px;border-radius:10px;">Verify Email &amp; Sign In</a>
+                  <a href="${verifyUrl}" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;padding:12px 18px;border-radius:10px;">Sign In</a>
                 </p>
               </td>
             </tr>
@@ -117,7 +112,7 @@ export async function sendOtrVerificationEmail(params: {
     await transporter().sendMail({
       from: ENV.MAIL_FROM,
       to: params.to,
-      subject: 'Verify your email — your SPET OTR ID is inside',
+      subject: 'Your SPET OTR ID & Login Details',
       text,
       html,
     });
