@@ -47,7 +47,7 @@ function normalizeCategories(input: unknown): string[] {
 }
 
 const SIGNUP_MAIL_MESSAGE =
-  'Check your inbox. We emailed your OTR ID and a verification link. Your password is the 10-digit mobile number you just entered. The account stays locked until you open that link, so we know the email is genuine.';
+  'Check your inbox. We emailed your OTR ID. Your password is the 10-digit mobile number you just entered — you can sign in right away.';
 
 export async function studentSignUp(req: Request, res: Response) {
   try {
@@ -149,9 +149,9 @@ export async function studentSignUp(req: Request, res: Response) {
       role: ROLE_TYPES.STUDENT,
       referralCode: myReferral,
       referredByCode: resolvedReferral || undefined,
-      emailVerified: false,
-      emailVerifyTokenHash,
-      emailVerifyExpires,
+      emailVerified: true,
+      emailVerifyTokenHash: undefined,
+      emailVerifyExpires: undefined,
       isActive: true,
     };
 
@@ -265,14 +265,6 @@ export async function login(req: Request, res: Response) {
       return sendError(res, 403, 'Your account has been deactivated. Please contact IT support.');
     }
 
-    if (user.role === ROLE_TYPES.STUDENT && user.emailVerified === false) {
-      return sendError(
-        res,
-        403,
-        'Verify your email before signing in. Open the SPET message for your OTR ID and the verification link. Your password is your mobile number.'
-      );
-    }
-
     if (!user.passwordHash) {
       return sendError(
         res,
@@ -284,6 +276,13 @@ export async function login(req: Request, res: Response) {
     const valid = await bcrypt.compare(rawPassword, user.passwordHash);
     if (!valid) {
       return sendError(res, 401, 'Invalid OTR ID/email or password.');
+    }
+
+    if (user.emailVerified === false) {
+      user.emailVerified = true;
+      user.emailVerifyTokenHash = undefined;
+      user.emailVerifyExpires = undefined;
+      await user.save();
     }
 
     const accessToken = signToken(user, Boolean(rememberMe));
