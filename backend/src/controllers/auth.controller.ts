@@ -163,7 +163,8 @@ export async function studentSignUp(req: Request, res: Response) {
       return sendError(res, 500, 'Failed to register account.');
     }
 
-    const verifyUrl = `${ENV.FRONTEND_URL.replace(/\/$/, '')}/verify-email?token=${rawToken}`;
+    const frontendBaseUrl = (process.env.FRONTEND_URL || req.get('origin') || ENV.FRONTEND_URL).replace(/\/$/, '');
+    const verifyUrl = `${frontendBaseUrl}/verify-email?token=${rawToken}`;
     const emailSent = await sendOtrVerificationEmail({
       to: resolvedEmail,
       name: user.name,
